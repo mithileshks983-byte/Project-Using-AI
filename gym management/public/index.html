@@ -1,0 +1,402 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gym Management | Gym Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-a"></span>
+    <span class="orb orb-b"></span>
+    <span class="orb orb-c"></span>
+    <span class="orb orb-d"></span>
+  </div>
+  <div class="bg-hanuman" aria-hidden="true"></div>
+  <nav class="nav" id="nav">
+    <a class="brand" href="#" data-view="landing">
+      <span class="brand-mark">GM</span>
+      <span class="brand-name">GYM <span>MANAGEMENT</span></span>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#highlights">Highlights</a>
+      <a href="#plans">Plans</a>
+      <a href="#trainers">Trainers</a>
+    </div>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" id="navLoginBtn">Login</button>
+      <button class="btn btn-primary hidden" id="navDashBtn">Dashboard</button>
+      <button class="btn btn-ghost hidden" id="navLogoutBtn">Logout</button>
+    </div>
+  </nav>
+
+  <!-- LANDING -->
+  <main id="view-landing" class="view">
+    <section class="hero">
+      <div class="hero-content">
+        <p class="eyebrow">Train harder. Manage smarter.</p>
+        <h1>BUILD YOUR <span class="accent">BEST</span> BODY</h1>
+        <p class="hero-sub">Gym Management brings elite training, modern facilities, and smart gym management under one roof. Show up every day - your future self is watching.</p>
+        <div class="motivation-quote">
+          <span class="quote-mark">"</span>
+          <p id="motivationText">The body achieves what the mind believes.</p>
+        </div>
+        <div class="hero-actions">
+          <a href="#plans" class="btn btn-primary btn-lg">View Plans</a>
+          <button class="btn btn-outline btn-lg" id="heroLoginBtn">Member Portal</button>
+        </div>
+        <div class="hero-stats">
+          <div><strong>1</strong><span>Active Member</span></div>
+          <div><strong>3</strong><span>Experts</span></div>
+          <div><strong>365</strong><span>Days Working</span></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-motivation">
+          <div class="motivation-big">365</div>
+          <p>DAYS OF DEDICATION</p>
+          <div class="motivation-lines">
+            <div>Discipline over motivation.</div>
+            <div>Consistency builds champions.</div>
+            <div>Your fitness journey starts today.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="highlights">
+      <div class="section-head">
+        <p class="eyebrow">Why Gym Management</p>
+        <h2>BUILT FOR <span class="accent">RESULTS</span></h2>
+      </div>
+      <div class="grid features-grid">
+        <article class="feature-card">
+          <div class="feature-icon">&#9889;</div>
+          <h3>Elite Equipment</h3>
+          <p>State-of-the-art strength, cardio, and functional training zones built for every goal.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">&#128293;</div>
+          <h3>Expert Coaching</h3>
+          <p>Certified trainers with personalized programs, progress tracking, and real accountability.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">&#128202;</div>
+          <h3>Smart Management</h3>
+          <p>Integrated dashboards for trainers and owners with memberships, payments, and renewals.</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon">&#128276;</div>
+          <h3>Auto Reminders</h3>
+          <p>Automated payment and expiry notifications keep every member informed and active.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="plans">
+      <div class="section-head">
+        <p class="eyebrow">Membership Plans</p>
+        <h2>CHOOSE YOUR <span class="accent">POWER</span></h2>
+      </div>
+      <div class="grid plans-grid" id="plansGrid">
+        <!-- populated by JS -->
+      </div>
+    </section>
+
+    <section class="section unique-section" id="tools">
+      <div class="section-head">
+        <p class="eyebrow">Only at Gym Management</p>
+        <h2>SMART FITNESS <span class="accent">TOOLS</span></h2>
+      </div>
+      <div class="unique-grid">
+        <div class="panel unique-card">
+          <h3>BMI & Goal Checker</h3>
+          <p class="unique-sub">Check your BMI and get a quick fitness direction instantly.</p>
+          <div class="bmi-form">
+            <label>Height (cm)<input type="number" id="bmiHeight" class="input" placeholder="170"></label>
+            <label>Weight (kg)<input type="number" id="bmiWeight" class="input" placeholder="70"></label>
+            <button class="btn btn-primary" id="bmiBtn" type="button">Calculate BMI</button>
+          </div>
+          <div id="bmiResult" class="bmi-result">Enter your height and weight to see your result.</div>
+        </div>
+        <div class="panel unique-card challenge-card">
+          <h3>365-Day Transformation Challenge</h3>
+          <p class="unique-sub">A Gym Management exclusive - commit to consistency, not perfection.</p>
+          <div class="challenge-list">
+            <div class="challenge-item"><strong>01</strong><span>Set your goal: fat loss, muscle gain, or fitness.</span></div>
+            <div class="challenge-item"><strong>02</strong><span>Train with our experts and follow your plan.</span></div>
+            <div class="challenge-item"><strong>03</strong><span>Track progress every month and stay accountable.</span></div>
+            <div class="challenge-item"><strong>04</strong><span>Complete 365 days of dedication - become unstoppable.</span></div>
+          </div>
+          <div class="challenge-badge">Exclusive at Gym Management</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="trainers">
+      <div class="section-head">
+        <p class="eyebrow">Our Trainers</p>
+        <h2>TRAIN WITH THE <span class="accent">BEST</span></h2>
+      </div>
+      <div class="grid trainers-grid">
+        <article class="trainer-card">
+          <div class="trainer-avatar">SU</div>
+          <h3>Sundeep</h3>
+          <p class="trainer-role">Certified Fitness Trainer</p>
+          <p>Dedicated to building strength, stamina, and discipline with personalized training support.</p>
+        </article>
+        <article class="trainer-card">
+          <div class="trainer-avatar">RO</div>
+          <h3>Rohith</h3>
+          <p class="trainer-role">Certified Fitness Trainer</p>
+          <p>Focused on transformation, consistency, and helping every member reach their fitness goals.</p>
+        </article>
+        <article class="trainer-card">
+          <div class="trainer-avatar">GM</div>
+          <h3>Gym Management Team</h3>
+          <p class="trainer-role">Expert Support</p>
+          <p>Always ready to guide, motivate, and support your fitness journey every day of the year.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="location">
+      <div class="section-head"><p class="eyebrow">Find Us</p><h2>VISIT <span class="accent">M-FITNESS-365</span></h2></div>
+      <div class="location-grid">
+        <div class="location-card">
+          <h3>Gym Location</h3>
+          <p class="location-address">Marsandra, Yelahanka-Doddaballapura Main Road,<br>Near Arjun Hospital,<br>Bengaluru, Karnataka</p>
+          <div class="motivation-list">
+            <div class="motivation-item"><span>&#128170;</span><p>"Push yourself, because no one else is going to do it for you."</p></div>
+            <div class="motivation-item"><span>&#128293;</span><p>"Success starts with self-discipline. One workout at a time."</p></div>
+            <div class="motivation-item"><span>&#9889;</span><p>"Don't limit your challenges - challenge your limits."</p></div>
+          </div>
+        </div>
+        <div class="location-card scan-card">
+          <h3>Scan for Location</h3>
+          <p class="scan-sub">Scan the QR code to open the gym location on your phone.</p>
+          <div class="qr-wrap">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https%3A%2F%2Fmaps.app.goo.gl%2FcXsUwXMPrY3kzMSR8%3Fg_st%3Dac" alt="Gym Management location QR code" class="qr-img">
+          </div>
+          <p class="scan-note">Marsandra, Yelahanka-Doddaballapura Main Road, Near Arjun Hospital</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="footer-brand">GYM <span>MANAGEMENT</span></div>
+      <p>Marsandra, Yelahanka-Doddaballapura Main Road, Near Arjun Hospital</p>
+      <p class="footer-quote">"Your only bad workout is the one that didn't happen."</p>
+      <div class="msk-watermark">MSK</div>
+      <p class="img-credit">Background image: WallpaperAccess</p>
+    </footer>
+  </main>
+
+  <!-- AUTH -->
+  <main id="view-auth" class="view hidden">
+    <section class="auth-wrap">
+      <div class="auth-card">
+        <div class="auth-head">
+          <p class="eyebrow">Secure Access</p>
+          <h2>PORTAL <span class="accent">LOGIN</span></h2>
+        </div>
+        <div class="role-tabs role-tabs-3">
+          <button class="role-tab active" data-role="trainer">Trainer</button>
+          <button class="role-tab" data-role="owner">Owner</button>
+          <button class="role-tab" data-role="customer">Customer</button>
+        </div>
+
+        <form id="trainerLoginForm" class="auth-form">
+          <label>Employee ID <input type="text" name="employeeId" required placeholder="EMP001"></label>
+          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
+          <button type="submit" class="btn btn-primary btn-block">Continue to Verification</button>
+          <p class="form-note">New trainer? <a href="#" id="showRegister">Register here</a> · <a href="#" data-forgot="trainer">Forgot password?</a></p>
+        </form>
+
+        <form id="trainerVerifyForm" class="auth-form hidden">
+          <div class="verify-banner">Identity verification required. Enter the OTP verification code sent to your registered mobile number/email.</div>
+          <label>Verification Code <input type="text" name="code" required placeholder="6-digit code" maxlength="10"></label>
+          <button type="submit" class="btn btn-primary btn-block">Verify & Enter Dashboard</button>
+          <button type="button" class="btn btn-ghost btn-block" id="backToTrainerLogin">Back</button>
+        </form>
+
+        <form id="trainerRegisterForm" class="auth-form hidden">
+          <label>Employee ID <input type="text" name="employeeId" required></label>
+          <label>Full Name <input type="text" name="name" required></label>
+          <label>Email <input type="email" name="email" required></label>
+          <label>Phone <input type="text" name="phone"></label>
+          <label>Password <input type="password" name="password" required minlength="6"></label>
+          <button type="submit" class="btn btn-primary btn-block">Submit for Approval</button>
+          <p class="form-note"><a href="#" id="showTrainerLogin">Back to login</a></p>
+        </form>
+
+        <form id="ownerLoginForm" class="auth-form hidden">
+          <label>Email <input type="email" name="email" required placeholder="owner@gymmanagement.com"></label>
+          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
+          <button type="submit" class="btn btn-primary btn-block">Login as Owner</button>
+          <p class="form-note"><a href="#" data-forgot="owner">Forgot password?</a></p>
+        </form>
+
+        <form id="customerLoginForm" class="auth-form hidden">
+          <label>Email or Phone <input type="text" name="identifier" required placeholder="Registered email or phone"></label>
+          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
+          <button type="submit" class="btn btn-primary btn-block">Check My Status</button>
+          <p class="form-note"><a href="#" data-forgot="customer">Forgot password?</a></p>
+        </form>
+
+        <form id="forgotForm" class="auth-form hidden">
+          <div class="verify-banner">Enter your account details to receive a password reset code on your registered mobile/email.</div>
+          <input type="hidden" name="userType" id="forgotUserType">
+          <label id="forgotIdentifierLabel">Email / Employee ID <input type="text" name="identifier" required></label>
+          <label>Reset Code <input type="text" name="code" placeholder="Enter code received"></label>
+          <label>New Password <input type="password" name="newPassword" minlength="6" placeholder="New password (min 6 chars)"></label>
+          <div style="display:grid;gap:.6rem;">
+            <button type="button" class="btn btn-ghost btn-block" id="sendResetCodeBtn">Send Reset Code</button>
+            <button type="submit" class="btn btn-primary btn-block">Reset Password</button>
+            <button type="button" class="btn btn-ghost btn-block" id="backToLoginBtn">Back to Login</button>
+          </div>
+        </form>
+
+        <div id="authMsg" class="msg"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TRAINER DASHBOARD -->
+  <main id="view-trainer" class="view hidden">
+    <section class="dash">
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Trainer Dashboard</p>
+          <h2 id="trainerWelcome">WELCOME</h2>
+        </div>
+        <button class="btn btn-primary" id="addCustomerBtn">+ Add Customer</button>
+      </div>
+
+      <div class="dash-controls">
+        <input type="search" id="customerSearch" placeholder="Search by name, email, or phone..." class="input">
+        <select id="statusFilter" class="input">
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Expiring Soon">Expiring Soon</option>
+          <option value="Expired">Expired</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Name</th><th>Age</th><th>Gender</th><th>Phone</th><th>Email</th><th>Package</th><th>Start</th><th>End</th><th>Paid</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="customerTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- OWNER DASHBOARD -->
+  <main id="view-owner" class="view hidden">
+    <section class="dash">
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Owner Dashboard</p>
+          <h2>BUSINESS <span class="accent">OVERVIEW</span></h2>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="ownerStats"></div>
+
+      <div class="panel-grid">
+        <div class="panel">
+          <div class="panel-head"><h3>Transaction History</h3></div>
+          <div class="filters">
+            <input type="date" id="txFrom" class="input">
+            <input type="date" id="txTo" class="input">
+            <select id="txPackage" class="input"><option value="">All Packages</option></select>
+            <input type="search" id="txCustomer" class="input" placeholder="Customer name">
+            <button class="btn btn-primary" id="txFilterBtn">Filter</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Date</th><th>Customer</th><th>Package</th><th>Trainer</th><th>Type</th><th>Amount</th></tr></thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h3>Trainer Management</h3></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="trainerTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CUSTOMER DASHBOARD -->
+  <main id="view-customer" class="view hidden">
+    <section class="dash">
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Member Portal</p>
+          <h2 id="customerWelcome">MY <span class="accent">STATUS</span></h2>
+        </div>
+      </div>
+      <div class="stats-grid" id="customerStats"></div>
+      <div class="panel">
+        <div class="panel-head"><h3>Membership Details</h3></div>
+        <div id="customerDetail" class="customer-detail"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- CUSTOMER MODAL -->
+  <div class="modal hidden" id="customerModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="customerModalTitle">Add Customer</h3>
+        <button class="icon-btn" id="closeCustomerModal">&times;</button>
+      </div>
+      <form id="customerForm" class="form-grid">
+        <input type="hidden" name="id">
+        <label>Full Name <input name="fullName" required class="input"></label>
+        <label>Age <input name="age" type="number" min="1" required class="input"></label>
+        <label>Gender
+          <select name="gender" required class="input">
+            <option value="">Select</option><option>Male</option><option>Female</option><option>Other</option>
+          </select>
+        </label>
+        <label>Phone <input name="phone" required class="input"></label>
+        <label>Email <input name="email" type="email" required class="input"></label>
+        <label>Package <select name="packageId" id="customerPackage" required class="input"></select></label>
+        <label>Start Date <input name="startDate" type="date" required class="input"></label>
+        <label>Amount Paid <input name="amountPaid" type="number" min="0" step="0.01" required class="input"></label>
+        <label>Customer Portal Password <input name="password" type="password" minlength="6" class="input" placeholder="Set/change customer login password"></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="cancelCustomerModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Customer</button>
+        </div>
+      </form>
+      <div id="customerFormMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/trainer.js"></script>
+  <script src="/js/owner.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
