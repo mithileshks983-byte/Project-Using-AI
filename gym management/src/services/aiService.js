@@ -296,13 +296,13 @@ function localHelpReply(message) {
     return '365 FITNESS is at Marsandra, Yelahanka-Doddaballapura Main Road, near Arjun Hospital, Bengaluru, Karnataka. Use the Google Maps QR code in the Location section for directions.';
   }
   if (/workout|exercise|training|muscle|fat loss|strength/.test(text)) {
-    return 'Use the AI Workout Planner in your dashboard. Enter your goal, experience level, days per week, equipment, and injuries. It creates a day-wise plan with sets, reps, and rest.';
+    return 'Tap the Workout plan button at the top of this chat. Choose your goal, experience, days per week, and equipment, and I will build a day-wise plan with sets, reps, and rest.';
   }
   if (/diet|meal|nutrition|protein|calorie|food/.test(text)) {
-    return 'Use the AI Diet Planner in your dashboard. Choose veg, non-veg, vegan, or keto, set a calorie target, and add any allergies. It returns meals with calories and macros.';
+    return 'Tap the Diet plan button at the top of this chat. Choose veg, non-veg, vegan, or keto, set a calorie target, and add allergies. I will return meals with calories and macros.';
   }
   if (/bmi|weight|height|progress/.test(text)) {
-    return 'Use the AI BMI & Progress Checker in your dashboard. Enter height and weight for BMI advice, then log weekly weight entries to see your trend and suggestions.';
+    return 'Tap the BMI check button at the top of this chat. Enter your height and weight and I will show your BMI, category, ideal weight range, and next steps.';
   }
   if (/trainer|owner|login|employee|access|password/.test(text)) {
     return 'Staff login is available for Owner and Trainer only. Owners use email + password; trainers use Employee ID + password. Clients do not have login access.';
@@ -343,7 +343,7 @@ async function chat(input = {}) {
     'You can explain memberships and prices: Monthly ₹1800, 3 Months ₹4000, 6 Months ₹6500, Yearly ₹9500, Personal Training 1 Month ₹5000, Personal Training 3 Months ₹15000.',
     'The gym address is Marsandra, Yelahanka-Doddaballapura Main Road, near Arjun Hospital, Bengaluru.',
     'Only Owner and Trainer accounts can log in. Clients are managed by staff and do not have login access.',
-    'AI Workout Planner, AI Diet Planner, and AI BMI & Progress Checker are available in staff dashboards.',
+    'AI Workout Planner, AI Diet Planner, and AI BMI Checker are available as the Workout plan, Diet plan, and BMI check buttons inside this chat.',
     'Expiry reminders are sent 5 days before expiry and on expiry day via configured WhatsApp/SMS/email.',
     'Never invent personal client data, medical diagnoses, or payment records. For account-specific issues, tell the user to contact their trainer.',
     'If the question is outside fitness or gym management, briefly redirect to what you can help with.'

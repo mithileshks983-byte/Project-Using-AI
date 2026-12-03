@@ -292,3 +292,55 @@ button, input, select, textarea { font: inherit; }
   .help-toggle { padding: .55rem; }
   .help-panel { width: calc(100vw - 1.5rem); height: calc(100vh - 6rem); }
 }
+
+/* ---------- Readable select dropdowns (white text on white fix) ---------- */
+select { color-scheme: dark; }
+select option,
+select.input option,
+.auth-form select option,
+.form-grid select option,
+.help-tool-form select option {
+  background-color: #151d2b;
+  color: #f4f7fb;
+}
+select:focus option:checked,
+select option:checked {
+  background-color: #c6f21d;
+  color: #111111;
+}
+
+/* ---------- AI help widget tools ---------- */
+.help-tools { display: flex; gap: .4rem; padding: .55rem .8rem; border-bottom: 1px solid var(--line); background: rgba(255,255,255,0.02); }
+.help-tool-btn { flex: 1; padding: .42rem .5rem; border-radius: 999px; border: 1px solid rgba(198,242,29,0.28); background: rgba(198,242,29,0.07); color: var(--text); font-size: .74rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.help-tool-btn:hover { border-color: var(--lime); background: rgba(198,242,29,0.14); }
+.help-tool-bubble { max-width: 100%; width: 100%; }
+.help-tool-title { font-weight: 800; font-size: .95rem; margin-bottom: .35rem; color: var(--lime); }
+.help-tool-summary { color: var(--muted); font-size: .8rem; margin-bottom: .6rem; line-height: 1.4; }
+.help-tool-form { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .5rem; }
+.help-tool-form label { display: grid; gap: .24rem; font-size: .7rem; color: var(--muted); }
+.help-tool-form input,
+.help-tool-form select { width: 100%; padding: .42rem .5rem; border-radius: 8px; border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--text); font-size: .78rem; outline: none; }
+.help-tool-form input:focus,
+.help-tool-form select:focus { border-color: rgba(198,242,29,0.55); }
+.help-tool-wide { grid-column: 1 / -1; }
+.help-tool-actions { display: flex; gap: .4rem; margin-top: .2rem; }
+.help-tool-loading { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .82rem; padding: .3rem 0; }
+.help-tool-error { color: #ffb4b4; font-size: .82rem; }
+.help-plan-days { display: flex; flex-direction: column; gap: .5rem; margin: .5rem 0; }
+.help-plan-day { border: 1px solid var(--line); border-radius: 10px; padding: .45rem .55rem; background: rgba(255,255,255,0.025); }
+.help-plan-head { display: flex; align-items: baseline; gap: .45rem; flex-wrap: wrap; font-size: .78rem; margin-bottom: .3rem; }
+.help-plan-head strong { color: var(--lime); }
+.help-plan-head em { color: #6f7d8f; font-style: normal; font-size: .68rem; margin-left: auto; }
+.help-plan-ex { display: grid; grid-template-columns: 1fr auto; gap: .1rem .5rem; font-size: .72rem; padding: .1rem 0; border-top: 1px dashed rgba(255,255,255,0.05); }
+.help-plan-ex .muted { grid-column: 1 / -1; font-size: .66rem; }
+.help-plan-notes { margin: .35rem 0 .5rem 1rem; font-size: .73rem; color: var(--muted); line-height: 1.45; }
+.help-meal-items { margin-top: .2rem; }
+.help-macros { display: flex; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 .6rem; }
+.help-macros span { padding: .3rem .5rem; border-radius: 8px; background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.18); font-size: .7rem; color: var(--muted); }
+.help-macros strong { color: var(--text); }
+.help-tool-again { margin-top: .45rem; }
+@media (max-width: 420px) {
+  .help-tool-form { grid-template-columns: 1fr; }
+  .help-tools { flex-wrap: wrap; }
+  .help-tool-btn { flex: 1 1 30%; }
+}

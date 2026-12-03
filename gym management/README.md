@@ -19,7 +19,7 @@ Only two login roles exist:
 - Owner dashboard: revenue, monthly income, pending renewals, active members, all-client management, trainer management, transaction filters.
 - Trainer dashboard: assigned clients, add/edit/delete, search, status badges, photo thumbnails.
 - Client photo upload via multer + live webcam capture fallback.
-- AI Workout Planner, AI Diet Planner, and AI BMI/Progress Checker.
+- AI Workout Planner, AI Diet Planner, and AI BMI Checker built into the chat widget.
 - **365 FITNESS AI help chat** available on every page from the bottom-right button. It uses Gemini or OpenAI when a key is configured, with a built-in local gym assistant as fallback.
 - **WhatsApp and SMS expiry reminders** sent exactly 5 days before expiry and again on expiry day (plus email when SMTP is configured).
 - Daily cron at 00:00 to update statuses and dispatch reminders.
@@ -46,7 +46,6 @@ gym management/
       auth.js
       trainer.js
       owner.js
-      ai.js
       help.js
     uploads/customers/
   src/
@@ -222,9 +221,10 @@ Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
 - `PATCH /api/owner/trainers/:id/status`
 - `GET /api/owner/customers`
 - `GET /api/packages`
-- `POST /api/ai/workout-plan`
-- `POST /api/ai/diet-plan`
-- `POST /api/ai/bmi-check`
+- `POST /api/ai/workout-plan` (public, rate-limited, used by chat)
+- `POST /api/ai/diet-plan` (public, rate-limited, used by chat)
+- `POST /api/ai/bmi-check` (public, rate-limited, used by chat)
 - `POST /api/ai/help` (public AI help chat, rate-limited)
+- `POST /api/ai/secure/workout-plan`, `/secure/diet-plan`, `/secure/bmi-check` (Owner/Trainer only)
 
 There is intentionally **no customer login or customer portal endpoint**.

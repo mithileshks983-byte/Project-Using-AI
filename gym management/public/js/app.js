@@ -47,12 +47,10 @@
         qs('trainerWelcome').innerHTML = `WELCOME, <span class="accent">${esc(user.name.toUpperCase())}</span>`;
         showView('trainer');
         await window.Trainer.load();
-        if (window.AITools) window.AITools.mount('trainerAiTools');
       } else if (user.role === 'owner') {
         window.Trainer.setRole('owner');
         showView('owner');
         await window.Owner.load();
-        if (window.AITools) window.AITools.mount('ownerAiTools');
       } else {
         API.clearSession();
         showView('landing');
