@@ -1,0 +1,246 @@
+(function () {
+  let packages = [];
+  let customers = [];
+  let capturedPhotoBlob = null;
+  let currentRole = 'trainer';
+
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function badge(status) {
+    const cls = status === 'Active' ? 'badge-active' : status === 'Expiring Soon' ? 'badge-soon' : 'badge-expired';
+    return `<span class="badge ${cls}">${esc(status)}</span>`;
+  }
+  function money(v) { return '₹' + Number(v || 0).toLocaleString('en-IN'); }
+
+  async function loadPackages() {
+    const data = await API.get('/api/packages');
+    packages = data.packages || [];
+    const sel = document.getElementById('customerPackage');
+    sel.innerHTML = '<option value="">Select package</option>' + packages.map(p => `<option value="${p.id}" data-price="${p.price}">${esc(p.name)} - ₹${Number(p.price).toLocaleString('en-IN')}</option>`).join('');
+    return packages;
+  }
+
+  async function loadCustomers() {
+    const q = document.getElementById('customerSearch').value.trim();
+    const status = document.getElementById('statusFilter').value;
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+    const data = await API.get('/api/customers?' + params.toString());
+    customers = data.customers || [];
+    render();
+  }
+
+  function render() {
+    const tbody = document.getElementById('customerTableBody');
+    if (!customers.length) {
+      tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#9aa7b7;padding:2rem;">No customers found.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = customers.map(c => `
+      <tr>
+        <td>${c.photo_path ? `<img src="${esc(c.photo_path)}" alt="photo" class="avatar-sm">` : '<span style="color:#9aa7b7">-</span>'}</td>
+        <td>${esc(c.full_name)}</td><td>${esc(c.age)}</td><td>${esc(c.gender)}</td>
+        <td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${esc(c.package_name)}</td>
+        <td>${esc(String(c.start_date).slice(0,10))}</td><td>${esc(String(c.end_date).slice(0,10))}</td><td>${money(c.amount_paid)}</td>
+        <td>${badge(c.status)}</td>
+        <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" data-edit="${c.id}">Edit</button>
+          <button class="btn btn-ghost btn-sm" data-del="${c.id}" style="color:#ff9aa2;">Delete</button>
+        </div></td>
+      </tr>`).join('');
+  }
+
+  async function openModal(customer) {
+    document.getElementById('customerFormMsg').className = 'msg';
+    document.getElementById('customerFormMsg').textContent = '';
+    const form = document.getElementById('customerForm');
+    form.reset();
+    capturedPhotoBlob = null;
+    document.getElementById('capturedPhotoPreview').style.display = 'none';
+    document.getElementById('capturedPhotoPreview').src = '';
+    document.getElementById('webcamVideo').style.display = 'none';
+    document.getElementById('webcamCanvas').style.display = 'none';
+    document.getElementById('webcamStatus').textContent = '';
+    document.getElementById('customerModalTitle').textContent = customer ? 'Edit Customer' : 'Add Customer';
+    form.elements.id.value = customer ? customer.id : '';
+
+    if (customer) {
+      form.elements.fullName.value = customer.full_name;
+      form.elements.age.value = customer.age;
+      form.elements.gender.value = customer.gender;
+      form.elements.phone.value = customer.phone;
+      form.elements.email.value = customer.email;
+      form.elements.packageId.value = customer.package_id;
+      form.elements.startDate.value = String(customer.start_date).slice(0, 10);
+      form.elements.amountPaid.value = customer.amount_paid;
+      if (customer.photo_path) {
+        const img = document.getElementById('capturedPhotoPreview');
+        img.src = customer.photo_path;
+        img.style.display = 'block';
+      }
+    } else {
+      form.elements.startDate.value = new Date().toISOString().slice(0, 10);
+    }
+
+    const wrap = document.getElementById('trainerSelectWrap');
+    const trainerSel = document.getElementById('customerTrainer');
+    if (currentRole === 'owner') {
+      wrap.style.display = 'block';
+      try {
+        const data = await API.get('/api/owner/trainers');
+        const trainers = (data.trainers || []).filter(t => t.status === 'approved');
+        trainerSel.innerHTML = trainers.map(t => `<option value="${t.id}">${esc(t.name)} (${esc(t.employee_id)})</option>`).join('');
+        if (customer && customer.trainer_id) trainerSel.value = String(customer.trainer_id);
+      } catch (e) { trainerSel.innerHTML = '<option value="">No trainers</option>'; }
+    } else {
+      wrap.style.display = 'none';
+      trainerSel.innerHTML = '';
+    }
+
+    document.getElementById('customerModal').classList.remove('hidden');
+  }
+
+  function closeModal() { stopWebcam(); document.getElementById('customerModal').classList.add('hidden'); }
+
+  async function saveCustomer(e) {
+    e.preventDefault();
+    const f = e.target.elements;
+    const fd = new FormData();
+    fd.append('fullName', f.fullName.value.trim());
+    fd.append('age', f.age.value);
+    fd.append('gender', f.gender.value);
+    fd.append('phone', f.phone.value.trim());
+    fd.append('email', f.email.value.trim());
+    fd.append('packageId', f.packageId.value);
+    fd.append('startDate', f.startDate.value || new Date().toISOString().slice(0, 10));
+    fd.append('amountPaid', f.amountPaid.value || '0');
+    if (currentRole === 'owner' && f.trainerId && f.trainerId.value) fd.append('trainerId', f.trainerId.value);
+    if (capturedPhotoBlob) fd.append('photo', capturedPhotoBlob, 'captured.jpg');
+    else if (f.photo && f.photo.files && f.photo.files[0]) fd.append('photo', f.photo.files[0]);
+
+    const id = f.id.value;
+    try {
+      if (id) await API.request('/api/customers/' + id, { method: 'PUT', body: fd });
+      else await API.request('/api/customers', { method: 'POST', body: fd });
+      window.UI.toast(id ? 'Customer updated' : 'Customer added');
+      closeModal();
+      await loadCustomers();
+      if (currentRole === 'owner') await loadOwnerCustomers();
+    } catch (err) { window.UI.setMsg('customerFormMsg', err.message, 'error'); }
+  }
+
+  async function onTableClick(e) {
+    const edit = e.target.closest('[data-edit]');
+    const del = e.target.closest('[data-del]');
+    if (edit) {
+      const c = customers.find(x => String(x.id) === edit.dataset.edit);
+      if (c) openModal(c);
+    }
+    if (del) {
+      const id = del.dataset.del;
+      if (!confirm('Delete this customer record?')) return;
+      try { await API.del('/api/customers/' + id); window.UI.toast('Customer deleted'); await loadCustomers(); }
+      catch (err) { window.UI.toast(err.message, true); }
+    }
+  }
+
+  // Webcam
+  let webcamStream = null;
+  async function startWebcam() {
+    try {
+      webcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      const video = document.getElementById('webcamVideo');
+      video.srcObject = webcamStream;
+      video.style.display = 'block';
+      document.getElementById('webcamStatus').textContent = 'Camera started. Click Capture.';
+    } catch (err) { document.getElementById('webcamStatus').textContent = 'Camera not available: ' + err.message; }
+  }
+  function stopWebcam() {
+    if (webcamStream) { webcamStream.getTracks().forEach(t => t.stop()); webcamStream = null; }
+    const video = document.getElementById('webcamVideo');
+    video.srcObject = null; video.style.display = 'none';
+    document.getElementById('webcamCanvas').style.display = 'none';
+  }
+  function capturePhoto() {
+    const video = document.getElementById('webcamVideo');
+    const canvas = document.getElementById('webcamCanvas');
+    if (!video.srcObject) { document.getElementById('webcamStatus').textContent = 'Start camera first.'; return; }
+    canvas.width = video.videoWidth || 220; canvas.height = video.videoHeight || 160;
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.style.display = 'block';
+    canvas.toBlob((blob) => {
+      capturedPhotoBlob = blob;
+      const preview = document.getElementById('capturedPhotoPreview');
+      preview.src = URL.createObjectURL(blob);
+      preview.style.display = 'block';
+      document.getElementById('webcamStatus').textContent = 'Photo captured.';
+    }, 'image/jpeg');
+  }
+
+  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  async function loadOwnerCustomers() {
+    const q = document.getElementById('ownerCustomerSearch').value.trim();
+    const status = document.getElementById('ownerStatusFilter').value;
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (status) params.set('status', status);
+    const data = await API.get('/api/owner/customers?' + params.toString());
+    const rows = data.customers || [];
+    const tbody = document.getElementById('ownerCustomerTableBody');
+    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#9aa7b7;padding:2rem;">No clients found.</td></tr>'; return; }
+    tbody.innerHTML = rows.map(c => `
+      <tr>
+        <td>${c.photo_path ? `<img src="${esc(c.photo_path)}" alt="photo" class="avatar-sm">` : '<span style="color:#9aa7b7">-</span>'}</td>
+        <td>${esc(c.full_name)}</td><td>${esc(c.trainer_name || '-')}</td><td>${esc(c.phone)}</td><td>${esc(c.package_name)}</td>
+        <td>${esc(String(c.end_date).slice(0,10))}</td><td>${badge(c.status)}</td>
+        <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" data-owner-edit="${c.id}">Edit</button>
+          <button class="btn btn-ghost btn-sm" data-owner-del="${c.id}" style="color:#ff9aa2;">Delete</button>
+        </div></td>
+      </tr>`).join('');
+  }
+
+  function init() {
+    document.getElementById('addCustomerBtn').addEventListener('click', () => openModal(null));
+    const ownerAdd = document.getElementById('ownerAddCustomerBtn');
+    if (ownerAdd) ownerAdd.addEventListener('click', () => openModal(null));
+    document.getElementById('closeCustomerModal').addEventListener('click', closeModal);
+    document.getElementById('cancelCustomerModal').addEventListener('click', closeModal);
+    document.getElementById('customerForm').addEventListener('submit', saveCustomer);
+    document.getElementById('customerTableBody').addEventListener('click', onTableClick);
+    document.getElementById('ownerCustomerTableBody').addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-owner-del]');
+      const edit = e.target.closest('[data-owner-edit]');
+      if (del) {
+        if (!confirm('Delete this client?')) return;
+        try { await API.del('/api/owner/customers/' + del.dataset.ownerDel); window.UI.toast('Client deleted'); await loadOwnerCustomers(); await loadStatsSafe(); }
+        catch (err) { window.UI.toast(err.message, true); }
+      }
+      if (edit) {
+        try {
+          const data = await API.get('/api/owner/customers');
+          const c = (data.customers||[]).find(x => String(x.id) === edit.dataset.ownerEdit);
+          if (c) openModal(c);
+        } catch (err) { window.UI.toast(err.message, true); }
+      }
+    });
+    document.getElementById('customerSearch').addEventListener('input', debounce(loadCustomers, 300));
+    document.getElementById('statusFilter').addEventListener('change', loadCustomers);
+    document.getElementById('startWebcam').addEventListener('click', startWebcam);
+    document.getElementById('stopWebcam').addEventListener('click', stopWebcam);
+    document.getElementById('capturePhoto').addEventListener('click', capturePhoto);
+    document.getElementById('customerPackage').addEventListener('change', (e) => {
+      const opt = e.target.selectedOptions[0];
+      if (opt && opt.dataset.price && !document.getElementById('customerForm').elements.id.value) {
+        document.getElementById('customerForm').elements.amountPaid.value = opt.dataset.price;
+      }
+    });
+  }
+
+  async function loadStatsSafe() { try { if (window.Owner && API.getUser()?.role === 'owner') await window.Owner.load(); } catch {} }
+
+  async function load() { await loadPackages(); await loadCustomers(); }
+
+  window.Trainer = { init, load, setRole: (r) => { currentRole = r; }, loadOwnerCustomers, openModal };
+})();

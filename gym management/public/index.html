@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>365 FITNESS | AI-Powered Gym Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="bg-orbs" aria-hidden="true">
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+  </div>
+
+  <nav class="nav" id="nav">
+    <a class="brand" href="#" data-view="landing">
+      <span class="brand-mark">365</span>
+      <span class="brand-name">365 <span>FITNESS</span></span>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#plans">Plans</a>
+      
+      <a href="#location">Location</a>
+      <a href="#ai-tools">AI Tools</a>
+    </div>
+    <div class="nav-actions">
+      <button class="btn btn-ghost" id="navLoginBtn">Login</button>
+      <button class="btn btn-primary hidden" id="navDashBtn">Dashboard</button>
+      <button class="btn btn-ghost hidden" id="navLogoutBtn">Logout</button>
+    </div>
+  </nav>
+
+  <!-- LANDING -->
+  <main id="view-landing" class="view">
+    <section class="hero">
+      <div class="hero-content">
+        <p class="eyebrow">AI-Powered Gym Management</p>
+        <h1>TRANSFORM <span class="accent">365</span> DAYS<br>OF YOUR LIFE</h1>
+        <p class="hero-sub">365 FITNESS combines elite training, smart management, and AI-powered fitness tools to keep you consistent every single day.</p>
+        <div class="motivation-quote">
+          <span class="quote-mark">"</span>
+          <p>365 Days of Dedication. One stronger you.</p>
+        </div>
+        <div class="hero-actions">
+          <a href="#plans" class="btn btn-primary btn-lg">View Plans</a>
+          <button class="btn btn-outline btn-lg" id="heroLoginBtn">Staff Login</button>
+        </div>
+        <div class="hero-stats" id="heroStats">
+          <div><strong id="statMembers">1</strong><span>Member</span></div>
+          <div><strong id="statTrainers">3</strong><span>Experts</span></div>
+          <div><strong>365</strong><span>Days Working</span></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="hero-motivation glass">
+          <div class="pulse-ring"></div>
+          <div class="motivation-big">365</div>
+          <p>DAYS OF DEDICATION</p>
+          <div class="motivation-lines">
+            <div>Discipline over motivation.</div>
+            <div>Consistency builds champions.</div>
+            <div>Your fitness journey starts today.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="plans">
+      <div class="section-head">
+        <p class="eyebrow">Membership Plans</p>
+        <h2>CHOOSE YOUR <span class="accent">POWER</span></h2>
+      </div>
+      <div class="grid plans-grid" id="plansGrid"></div>
+    </section>
+
+
+    <section class="section" id="ai-tools">
+      <div class="section-head">
+        <p class="eyebrow">AI-Powered</p>
+        <h2>SMART FITNESS <span class="accent">TOOLS</span></h2>
+      </div>
+      <div class="ai-public-note glass">
+        <p>Login to access AI Workout Planner, AI Diet Planner, and AI BMI & Progress Checker from your dashboard.</p>
+        <button class="btn btn-primary" onclick="document.getElementById('navLoginBtn').click()">Login to Use AI Tools</button>
+      </div>
+    </section>
+
+    <section class="section" id="location">
+      <div class="section-head"><p class="eyebrow">Find Us</p><h2>VISIT <span class="accent">365 FITNESS</span></h2></div>
+      <div class="location-grid">
+        <div class="location-card glass">
+          <h3>Gym Location</h3>
+          <p class="location-address">Marsandra, Yelahanka-Doddaballapura Main Road,<br>Near Arjun Hospital,<br>Bengaluru, Karnataka</p>
+          <div class="motivation-list">
+            <div class="motivation-item"><span>💪</span><p>"Push yourself, because no one else is going to do it for you."</p></div>
+            <div class="motivation-item"><span>🔥</span><p>"Success starts with self-discipline. One workout at a time."</p></div>
+            <div class="motivation-item"><span>⚡</span><p>"Don't limit your challenges - challenge your limits."</p></div>
+          </div>
+        </div>
+        <div class="location-card scan-card glass">
+          <h3>Scan for Location</h3>
+          <p class="scan-sub">Scan the QR code to open the gym location on your phone.</p>
+          <div class="qr-wrap">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https%3A%2F%2Fmaps.app.goo.gl%2FcXsUwXMPrY3kzMSR8%3Fg_st%3Dac" alt="365 FITNESS location QR code" class="qr-img">
+          </div>
+          <a class="btn btn-outline btn-sm" href="https://maps.app.goo.gl/cXsUwXMPrY3kzMSR8?g_st=ac" target="_blank" rel="noopener">Open in Google Maps</a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="footer-brand">365 <span>FITNESS</span></div>
+      <p>Marsandra, Yelahanka-Doddaballapura Main Road, Near Arjun Hospital, Bengaluru</p>
+      <p class="footer-quote">"Your only bad workout is the one that didn't happen."</p>
+      <div class="msk-watermark">365 FITNESS</div>
+      <p class="img-credit">&copy; 2026 365 FITNESS. All rights reserved.</p>
+    </footer>
+  </main>
+
+  <!-- AUTH -->
+  <main id="view-auth" class="view hidden">
+    <section class="auth-wrap">
+      <div class="auth-card glass">
+        <div class="auth-head">
+          <p class="eyebrow">Secure Access</p>
+          <h2>PORTAL <span class="accent">LOGIN</span></h2>
+        </div>
+        <div class="role-tabs role-tabs-2">
+          <button class="role-tab active" data-role="trainer">Trainer</button>
+          <button class="role-tab" data-role="owner">Owner</button>
+        </div>
+
+        <form id="trainerLoginForm" class="auth-form">
+          <label>Employee ID <input type="text" name="employeeId" required placeholder="EMP001"></label>
+          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
+          <button type="submit" class="btn btn-primary btn-block">Login as Trainer</button>
+          <p class="form-note">New trainer? <a href="#" id="showRegister">Register here</a> · <a href="#" data-forgot="trainer">Forgot password?</a></p>
+        </form>
+
+        <form id="trainerRegisterForm" class="auth-form hidden">
+          <label>Employee ID <input type="text" name="employeeId" required></label>
+          <label>Full Name <input type="text" name="name" required></label>
+          <label>Email <input type="email" name="email" required></label>
+          <label>Phone <input type="text" name="phone"></label>
+          <label>Password <input type="password" name="password" required minlength="6"></label>
+          <button type="submit" class="btn btn-primary btn-block">Submit for Approval</button>
+          <p class="form-note"><a href="#" id="showTrainerLogin">Back to login</a></p>
+        </form>
+
+        <form id="ownerLoginForm" class="auth-form hidden">
+          <label>Email <input type="email" name="email" required placeholder="owner@365fitness.com"></label>
+          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
+          <button type="submit" class="btn btn-primary btn-block">Login as Owner</button>
+          <p class="form-note"><a href="#" data-forgot="owner">Forgot password?</a></p>
+        </form>
+
+
+        <form id="forgotForm" class="auth-form hidden">
+          <div class="verify-banner">Enter your account details to receive a password reset code on your registered mobile/email.</div>
+          <input type="hidden" name="userType" id="forgotUserType">
+          <label id="forgotIdentifierLabel">Email / Employee ID <input type="text" name="identifier" required></label>
+          <label>Reset Code <input type="text" name="code" placeholder="Enter code received"></label>
+          <label>New Password <input type="password" name="newPassword" minlength="6" placeholder="New password (min 6 chars)"></label>
+          <div style="display:grid;gap:.6rem;">
+            <button type="button" class="btn btn-ghost btn-block" id="sendResetCodeBtn">Send Reset Code</button>
+            <button type="submit" class="btn btn-primary btn-block">Reset Password</button>
+            <button type="button" class="btn btn-ghost btn-block" id="backToLoginBtn">Back to Login</button>
+          </div>
+        </form>
+        <div id="authMsg" class="msg"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TRAINER DASHBOARD -->
+  <main id="view-trainer" class="view hidden">
+    <section class="dash">
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Trainer Dashboard</p>
+          <h2 id="trainerWelcome">WELCOME</h2>
+        </div>
+        <button class="btn btn-primary" id="addCustomerBtn">+ Add Customer</button>
+      </div>
+      <div class="dash-controls">
+        <input type="search" id="customerSearch" placeholder="Search by name, email, or phone..." class="input">
+        <select id="statusFilter" class="input">
+          <option value="">All Statuses</option><option value="Active">Active</option><option value="Expiring Soon">Expiring Soon</option><option value="Expired">Expired</option>
+        </select>
+      </div>
+      <div class="table-wrap glass">
+        <table class="table">
+          <thead><tr><th>Photo</th><th>Name</th><th>Age</th><th>Gender</th><th>Phone</th><th>Email</th><th>Package</th><th>Start</th><th>End</th><th>Paid</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody id="customerTableBody"></tbody>
+        </table>
+      </div>
+      <div class="panel glass" style="margin-top:1.5rem;">
+        <div class="panel-head"><h3>AI Fitness Tools</h3></div>
+        <div id="trainerAiTools"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- OWNER DASHBOARD -->
+  <main id="view-owner" class="view hidden">
+    <section class="dash">
+      <div class="dash-head">
+        <div>
+          <p class="eyebrow">Owner Dashboard</p>
+          <h2>BUSINESS <span class="accent">OVERVIEW</span></h2>
+        </div>
+      </div>
+      <div class="stats-grid" id="ownerStats"></div>
+
+      <div class="panel-grid">
+        <div class="panel glass">
+          <div class="panel-head"><h3>Transaction History</h3></div>
+          <div class="filters">
+            <input type="date" id="txFrom" class="input">
+            <input type="date" id="txTo" class="input">
+            <select id="txPackage" class="input"><option value="">All Packages</option></select>
+            <select id="txTrainer" class="input"><option value="">All Trainers</option></select>
+            <input type="search" id="txCustomer" class="input" placeholder="Customer name">
+            <button class="btn btn-primary" id="txFilterBtn">Filter</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Date</th><th>Customer</th><th>Package</th><th>Trainer</th><th>Type</th><th>Amount</th></tr></thead>
+              <tbody id="txTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Trainer Management</h3><button class="btn btn-primary btn-sm" id="addTrainerBtn">+ Add Trainer</button></div>
+          <form id="addTrainerForm" class="form-grid hidden" style="margin-bottom:1rem;">
+            <label>Employee ID <input name="employeeId" required class="input" placeholder="EMP002"></label>
+            <label>Name <input name="name" required class="input"></label>
+            <label>Email <input name="email" type="email" required class="input"></label>
+            <label>Phone <input name="phone" class="input"></label>
+            <label>Password <input name="password" type="password" minlength="6" required class="input"></label>
+            <label>Status <select name="status" class="input"><option value="approved">approved</option><option value="pending">pending</option></select></label>
+            <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddTrainer">Cancel</button><button type="submit" class="btn btn-primary">Save Trainer</button></div>
+          </form>
+          <div id="addTrainerMsg" class="msg"></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody id="ownerTrainerTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel glass" style="margin-top:1.5rem;">
+        <div class="panel-head">
+          <h3>Client Management</h3>
+          <button class="btn btn-primary btn-sm" id="ownerAddCustomerBtn">+ Add Client</button>
+        </div>
+        <div class="dash-controls" style="margin-bottom:0.75rem;">
+          <input type="search" id="ownerCustomerSearch" placeholder="Search clients..." class="input">
+          <select id="ownerStatusFilter" class="input">
+            <option value="">All Statuses</option><option value="Active">Active</option><option value="Expiring Soon">Expiring Soon</option><option value="Expired">Expired</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Photo</th><th>Name</th><th>Trainer</th><th>Phone</th><th>Package</th><th>End</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="ownerCustomerTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel glass" style="margin-top:1.5rem;">
+        <div class="panel-head"><h3>AI Fitness Tools</h3></div>
+        <div id="ownerAiTools"></div>
+      </div>
+    </section>
+  </main>
+
+
+  <!-- CUSTOMER MODAL -->
+  <div class="modal hidden" id="customerModal">
+    <div class="modal-card glass">
+      <div class="modal-head">
+        <h3 id="customerModalTitle">Add Customer</h3>
+        <button class="icon-btn" id="closeCustomerModal">&times;</button>
+      </div>
+      <form id="customerForm" class="form-grid">
+        <input type="hidden" name="id">
+        <label>Full Name <input name="fullName" required class="input"></label>
+        <label>Age <input name="age" type="number" min="1" required class="input"></label>
+        <label>Gender
+          <select name="gender" required class="input"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
+        </label>
+        <label>Phone <input name="phone" required class="input"></label>
+        <label>Email <input name="email" type="email" required class="input"></label>
+        <label>Package <select name="packageId" id="customerPackage" required class="input"></select></label>
+        <label id="trainerSelectWrap" style="display:none;">Assign Trainer <select name="trainerId" id="customerTrainer" class="input"></select></label>
+        <label>Start Date <input name="startDate" type="date" required class="input"></label>
+        <label>Amount Paid (₹) <input name="amountPaid" type="number" min="0" step="0.01" required class="input"></label>
+        <div class="photo-block">
+          <div class="label">Client Photo</div>
+          <div id="webcamSection" class="webcam-section">
+            <video id="webcamVideo" width="220" height="160" autoplay playsinline style="display:none;"></video>
+            <canvas id="webcamCanvas" width="220" height="160" style="display:none;"></canvas>
+            <div class="webcam-actions">
+              <button type="button" class="btn btn-ghost btn-sm" id="startWebcam">Start Camera</button>
+              <button type="button" class="btn btn-primary btn-sm" id="capturePhoto">Capture</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="stopWebcam">Stop</button>
+            </div>
+            <p id="webcamStatus" class="form-note"></p>
+            <label>Or upload file <input name="photo" type="file" accept="image/*" class="input" id="photoFileInput"></label>
+            <img id="capturedPhotoPreview" src="" alt="captured" class="photo-preview" style="display:none;">
+          </div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="cancelCustomerModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Customer</button>
+        </div>
+      </form>
+      <div id="customerFormMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/js/api.js"></script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/ai.js"></script>
+  <script src="/js/trainer.js"></script>
+  <script src="/js/owner.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
