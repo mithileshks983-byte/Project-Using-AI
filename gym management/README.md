@@ -20,7 +20,9 @@ Only two login roles exist:
 - Trainer dashboard: assigned clients, add/edit/delete, search, status badges, photo thumbnails.
 - Client photo upload via multer + live webcam capture fallback.
 - AI Workout Planner, AI Diet Planner, and AI BMI/Progress Checker.
-- Daily cron at 00:00 to update statuses and send expiry notifications 5 days before and on expiry day.
+- **365 FITNESS AI help chat** available on every page from the bottom-right button. It uses Gemini or OpenAI when a key is configured, with a built-in local gym assistant as fallback.
+- **WhatsApp and SMS expiry reminders** sent exactly 5 days before expiry and again on expiry day (plus email when SMTP is configured).
+- Daily cron at 00:00 to update statuses and dispatch reminders.
 - JWT authentication with Owner/Trainer role enforcement.
 - Password reset codes for Owner/Trainer only.
 
@@ -45,6 +47,7 @@ gym management/
       trainer.js
       owner.js
       ai.js
+      help.js
     uploads/customers/
   src/
     config/db.js
@@ -94,7 +97,68 @@ DB_PASSWORD=your_mysql_password
 DB_NAME=gym_management
 ```
 
-Optional: `AI_API_KEY`, SMTP settings, SMS/WhatsApp webhook URLs.
+Optional: `AI_API_KEY`, SMTP settings, SMS/WhatsApp credentials.
+
+### Setting up the real AI chat (Gemini or ChatGPT)
+
+The bottom-right **Ask 365 AI** button calls `POST /api/ai/help`. To use a real model, add **one** of these to `.env` and restart the server:
+
+```env
+# Option 1 - Google Gemini
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your_gemini_api_key
+AI_CHAT_MODEL=gemini-2.0-flash
+
+# Option 2 - OpenAI / ChatGPT
+AI_PROVIDER=openai
+OPENAI_API_KEY=your_openai_api_key
+AI_CHAT_MODEL=gpt-4o-mini
+```
+
+`AI_API_KEY` also works as a shared key. Without a key, the chat still answers using the built-in local gym assistant and shows "Local assistant" in the panel.
+
+Get keys from:
+- Gemini: https://aistudio.google.com/app/apikey
+- OpenAI: https://platform.openai.com/api-keys
+
+### Setting up WhatsApp / SMS expiry reminders
+
+Reminders are sent **5 days before expiry** and **on expiry day**. Enable the channels and configure one provider:
+
+```env
+ENABLE_WHATSAPP_NOTIFICATIONS=true
+ENABLE_SMS_NOTIFICATIONS=true
+ENABLE_EMAIL_NOTIFICATIONS=true
+NOTIFY_CHANNELS=whatsapp,sms,email
+DEFAULT_COUNTRY_CODE=91
+```
+
+**Twilio** (WhatsApp and/or SMS):
+
+```env
+TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxx
+TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxx
+TWILIO_SMS_FROM=+14155550100
+TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+```
+
+**Meta WhatsApp Cloud API** (WhatsApp only):
+
+```env
+WHATSAPP_PHONE_NUMBER_ID=123456789012345
+WHATSAPP_ACCESS_TOKEN=EAAG...
+WHATSAPP_API_VERSION=v23.0
+```
+
+**Custom gateway** (MSG91, Gupshup, Interakt, etc.):
+
+```env
+SMS_WEBHOOK_URL=https://your-gateway/sms
+WHATSAPP_WEBHOOK_URL=https://your-gateway/whatsapp
+```
+
+Webhooks receive `{ "channel": "sms", "to": "+9199...", "text": "..." }`.
+Without credentials, messages are logged to the server console as a dry run instead of being sent.
 
 ### 4. Create database and tables
 
@@ -161,5 +225,6 @@ Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
 - `POST /api/ai/workout-plan`
 - `POST /api/ai/diet-plan`
 - `POST /api/ai/bmi-check`
+- `POST /api/ai/help` (public AI help chat, rate-limited)
 
 There is intentionally **no customer login or customer portal endpoint**.

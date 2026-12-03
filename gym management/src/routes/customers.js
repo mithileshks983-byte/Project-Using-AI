@@ -175,6 +175,16 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
     ]
   );
 
+  // A renewal (new package or start date) should allow fresh expiry reminders.
+  if (String(sDate) !== String(existing.start_date) || Number(pkg.id) !== Number(existing.package_id)) {
+    await pool.query(
+      `UPDATE customers
+       SET last_expiry_soon_notified_at = NULL, last_expiry_notified_at = NULL
+       WHERE id = ?`,
+      [id]
+    );
+  }
+
   res.json({ message: 'Customer updated' });
 }));
 

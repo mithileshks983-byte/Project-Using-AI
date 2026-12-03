@@ -1,7 +1,22 @@
 ﻿const cron = require('node-cron');
 const pool = require('../config/db');
 const { computeStatus } = require('../utils/helpers');
-const { sendNotification, templates } = require('../services/notificationService');
+const { sendNotification, templates, wasDelivered } = require('../services/notificationService');
+
+async function notifyCustomer(customer, payload) {
+  try {
+    const results = await sendNotification({
+      toEmail: customer.email,
+      toPhone: customer.phone,
+      channels: ['whatsapp', 'sms', 'email'],
+      ...payload
+    });
+    return wasDelivered(results);
+  } catch (err) {
+    console.error(`[cron] Notification failed for customer #${customer.id}:`, err.message);
+    return false;
+  }
+}
 
 async function runExpiryCheck() {
   const today = new Date().toISOString().slice(0, 10);
@@ -23,28 +38,42 @@ async function runExpiryCheck() {
       updated++;
     }
 
-    const daysLeft = Math.round((new Date(c.end_date + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000);
+    const daysLeft = Math.round(
+      (new Date(c.end_date + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000
+    );
 
-    // Expiry-soon notification: 5 days before, including day 1-5 before expiry
-    if (daysLeft >= 1 && daysLeft <= 5 && String(c.last_expiry_soon_notified_at) !== today) {
-      await sendNotification({
-        toEmail: c.email,
-        toPhone: c.phone,
-        ...tpl.expirySoon({ ...c, fullName: c.full_name, packageName: c.packageName, daysLeft })
-      });
-      await pool.query('UPDATE customers SET last_expiry_soon_notified_at = ? WHERE id = ?', [today, c.id]);
-      notified++;
+    // Reminder once during the 5 days before expiry. Sends on the first
+    // check in that window, so a missed day still gets a reminder.
+    if (daysLeft >= 1 && daysLeft <= 5 && !c.last_expiry_soon_notified_at) {
+      const delivered = await notifyCustomer(
+        c,
+        tpl.expirySoon({
+          fullName: c.full_name,
+          packageName: c.packageName,
+          endDate: c.end_date,
+          daysLeft
+        })
+      );
+      if (delivered) {
+        await pool.query('UPDATE customers SET last_expiry_soon_notified_at = ? WHERE id = ?', [today, c.id]);
+        notified++;
+      }
     }
 
-    // Expiry day notification
-    if (daysLeft === 0 && String(c.last_expiry_notified_at) !== today) {
-      await sendNotification({
-        toEmail: c.email,
-        toPhone: c.phone,
-        ...tpl.expiryToday({ ...c, fullName: c.full_name, packageName: c.packageName })
-      });
-      await pool.query('UPDATE customers SET last_expiry_notified_at = ? WHERE id = ?', [today, c.id]);
-      notified++;
+    // Reminder on the expiry day (sent once).
+    if (daysLeft === 0 && !c.last_expiry_notified_at) {
+      const delivered = await notifyCustomer(
+        c,
+        tpl.expiryToday({
+          fullName: c.full_name,
+          packageName: c.packageName,
+          endDate: c.end_date
+        })
+      );
+      if (delivered) {
+        await pool.query('UPDATE customers SET last_expiry_notified_at = ? WHERE id = ?', [today, c.id]);
+        notified++;
+      }
     }
   }
 

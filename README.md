@@ -1,4 +1,4 @@
-# 365 FITNESS — Gym Management System
+# 365 FITNESS - Gym Management System
 
 The complete application is in the [`gym management`](./gym%20management) folder.
 
@@ -22,3 +22,11 @@ Open http://localhost:3000.
 - **Trainer:** `EMP001` / `MITHI`
 
 Customers/clients do not have login access.
+
+## Highlights
+
+- AI help chat at the bottom-right of the site, powered by Gemini or ChatGPT when a key is configured.
+- WhatsApp/SMS/email membership expiry reminders, 5 days before expiry and on expiry day.
+- Owner and Trainer dashboards, client photo/webcam capture, AI workout, diet, and BMI tools.
+
+See [`gym management/README.md`](./gym%20management/README.md) for full setup instructions, including AI provider and WhatsApp/SMS credentials.

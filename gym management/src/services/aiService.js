@@ -1,4 +1,28 @@
-﻿const AI_API_KEY = process.env.AI_API_KEY;
+function aiProviderConfig() {
+  const explicit = String(process.env.AI_PROVIDER || '').trim().toLowerCase();
+  const genericKey = String(process.env.AI_API_KEY || '').trim();
+  const openaiKey = String(process.env.OPENAI_API_KEY || (explicit !== 'gemini' ? genericKey : '')).trim();
+  const geminiKey = String(process.env.GEMINI_API_KEY || (explicit === 'gemini' ? genericKey : '')).trim();
+
+  let provider = explicit;
+  if (!provider) provider = geminiKey && !openaiKey ? 'gemini' : 'openai';
+  if (provider === 'gemini') {
+    return {
+      provider: 'gemini',
+      key: geminiKey,
+      model: process.env.AI_CHAT_MODEL || process.env.AI_MODEL || 'gemini-2.0-flash'
+    };
+  }
+  return {
+    provider: 'openai',
+    key: openaiKey,
+    model: process.env.AI_CHAT_MODEL || process.env.AI_MODEL || 'gpt-4o-mini'
+  };
+}
+
+function isAIConfigured() {
+  return Boolean(aiProviderConfig().key);
+}
 
 function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
 
@@ -180,24 +204,162 @@ function analyzeProgress(entries) {
   return { trend, changeKg: diff, first, last, suggestion, entries: clean };
 }
 
+async function callOpenAI({ system, messages, model, temperature, maxTokens }) {
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${aiProviderConfig().key}`
+    },
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({
+      model,
+      temperature,
+      max_tokens: maxTokens,
+      messages: [{ role: 'system', content: system }, ...messages]
+    })
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`OpenAI request failed (${res.status}) ${detail.slice(0, 180)}`);
+  }
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
+async function callGemini({ system, messages, model, temperature, maxTokens }) {
+  const cfg = aiProviderConfig();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(30000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: messages.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }]
+      })),
+      generationConfig: { temperature, maxOutputTokens: maxTokens }
+    })
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Gemini request failed (${res.status}) ${detail.slice(0, 180)}`);
+  }
+  const data = await res.json();
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  return parts.map((p) => p.text || '').join('\n').trim();
+}
+
+async function callLLM({ system, messages, temperature = 0.55, maxTokens = 900 }) {
+  const cfg = aiProviderConfig();
+  if (!cfg.key) return null;
+  if (cfg.provider === 'gemini') {
+    return callGemini({ system, messages, model: cfg.model, temperature, maxTokens });
+  }
+  return callOpenAI({ system, messages, model: cfg.model, temperature, maxTokens });
+}
+
 async function maybeCallLLM(system, user) {
-  if (!AI_API_KEY) return null;
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AI_API_KEY}` },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        temperature: 0.4,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: user }]
-      })
+    return await callLLM({
+      system,
+      messages: [{ role: 'user', content: user }],
+      temperature: 0.35,
+      maxTokens: 1600
     });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.choices?.[0]?.message?.content || null;
-  } catch {
+  } catch (err) {
+    console.error('[ai] LLM request skipped:', err.message);
     return null;
   }
+}
+
+function localHelpReply(message) {
+  const text = String(message || '').toLowerCase();
+  const plans = [
+    'Monthly - 30 days - ₹1,800',
+    '3 Months - 90 days - ₹4,000',
+    '6 Months - 180 days - ₹6,500',
+    'Yearly - 365 days - ₹9,500',
+    'Personal Training 1 Month - ₹5,000',
+    'Personal Training 3 Months - ₹15,000'
+  ].join('\n');
+
+  if (/expire|expiry|renew|renewal|due|ending|valid till/.test(text)) {
+    return 'Your plan expiry date is shown on your client record. The gym sends reminders 5 days before expiry and again on the expiry day via WhatsApp/SMS/email when notifications are configured. Contact your trainer to renew.';
+  }
+  if (/price|pricing|plan|membership|cost|fee|charge/.test(text)) {
+    return `365 FITNESS memberships:\n${plans}\n\nPersonal Training plans include 1-on-1 coaching. Visit the Plans section or contact the gym to join.`;
+  }
+  if (/address|location|where|map|visit|reach/.test(text)) {
+    return '365 FITNESS is at Marsandra, Yelahanka-Doddaballapura Main Road, near Arjun Hospital, Bengaluru, Karnataka. Use the Google Maps QR code in the Location section for directions.';
+  }
+  if (/workout|exercise|training|muscle|fat loss|strength/.test(text)) {
+    return 'Use the AI Workout Planner in your dashboard. Enter your goal, experience level, days per week, equipment, and injuries. It creates a day-wise plan with sets, reps, and rest.';
+  }
+  if (/diet|meal|nutrition|protein|calorie|food/.test(text)) {
+    return 'Use the AI Diet Planner in your dashboard. Choose veg, non-veg, vegan, or keto, set a calorie target, and add any allergies. It returns meals with calories and macros.';
+  }
+  if (/bmi|weight|height|progress/.test(text)) {
+    return 'Use the AI BMI & Progress Checker in your dashboard. Enter height and weight for BMI advice, then log weekly weight entries to see your trend and suggestions.';
+  }
+  if (/trainer|owner|login|employee|access|password/.test(text)) {
+    return 'Staff login is available for Owner and Trainer only. Owners use email + password; trainers use Employee ID + password. Clients do not have login access.';
+  }
+  if (/whatsapp|sms|notification|remind/.test(text)) {
+    return 'Expiry reminders can be delivered by WhatsApp, SMS, and email. The gym sends reminders before expiry and on the expiry day once provider credentials are configured.';
+  }
+  if (/hi|hello|hey|help|start/.test(text)) {
+    return 'Hi! I am the 365 FITNESS AI assistant. Ask me about memberships, pricing, plan expiry, trainers, location, workouts, diet, or BMI tracking.';
+  }
+  return 'I can help with 365 FITNESS memberships, pricing, expiry/renewals, location, trainers, workouts, diet, and BMI tracking. Ask a specific question and I will guide you.';
+}
+
+function normalizeChatMessages(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((m) => m && typeof m.content === 'string')
+    .map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content.trim().slice(0, 2000)
+    }))
+    .filter((m) => m.content)
+    .slice(-12);
+}
+
+async function chat(input = {}) {
+  const messages = normalizeChatMessages(input.messages);
+  if (!messages.length) throw new Error('At least one chat message is required');
+
+  const fallback = localHelpReply(messages[messages.length - 1].content);
+  const cfg = aiProviderConfig();
+  if (!cfg.key) {
+    return { reply: fallback, source: 'local', provider: null, model: null };
+  }
+
+  const system = [
+    'You are the 365 FITNESS gym assistant for a gym in Bengaluru, Karnataka.',
+    'Be friendly, concise, and practical. Use short paragraphs or bullet points.',
+    'You can explain memberships and prices: Monthly ₹1800, 3 Months ₹4000, 6 Months ₹6500, Yearly ₹9500, Personal Training 1 Month ₹5000, Personal Training 3 Months ₹15000.',
+    'The gym address is Marsandra, Yelahanka-Doddaballapura Main Road, near Arjun Hospital, Bengaluru.',
+    'Only Owner and Trainer accounts can log in. Clients are managed by staff and do not have login access.',
+    'AI Workout Planner, AI Diet Planner, and AI BMI & Progress Checker are available in staff dashboards.',
+    'Expiry reminders are sent 5 days before expiry and on expiry day via configured WhatsApp/SMS/email.',
+    'Never invent personal client data, medical diagnoses, or payment records. For account-specific issues, tell the user to contact their trainer.',
+    'If the question is outside fitness or gym management, briefly redirect to what you can help with.'
+  ].join(' ');
+
+  try {
+    const reply = await callLLM({ system, messages, temperature: 0.55, maxTokens: 700 });
+    if (reply && reply.trim()) {
+      return { reply: reply.trim(), source: cfg.provider, provider: cfg.provider, model: cfg.model };
+    }
+  } catch (err) {
+    console.error('[ai] chat provider error:', err.message);
+    return { reply: `${fallback}\n\n(AI provider is temporarily unavailable, so this answer came from the local gym assistant.)`, source: 'local-fallback', provider: cfg.provider, model: cfg.model };
+  }
+
+  return { reply: fallback, source: 'local-fallback', provider: cfg.provider, model: cfg.model };
 }
 
 async function workoutPlan(input) {
@@ -227,7 +389,16 @@ async function dietPlan(input) {
 async function bmiCheck(input) {
   const bmi = calculateBmi(input.heightCm, input.weightKg);
   const progress = analyzeProgress(input.progressEntries || []);
-  return { ...bmi, progress, source: AI_API_KEY ? 'rule-based+bmi' : 'rule-based' };
+  return { ...bmi, progress, source: isAIConfigured() ? 'rule-based+bmi' : 'rule-based' };
 }
 
-module.exports = { workoutPlan, dietPlan, bmiCheck, calculateBmi, analyzeProgress };
+module.exports = {
+  workoutPlan,
+  dietPlan,
+  bmiCheck,
+  chat,
+  isAIConfigured,
+  aiProviderConfig,
+  calculateBmi,
+  analyzeProgress
+};
