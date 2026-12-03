@@ -17,9 +17,15 @@
     const fd = new FormData(e.target);
     try {
       const data = await API.post('/api/auth/trainer/login', { employeeId: fd.get('employeeId').trim(), password: fd.get('password') });
+      if (data.token && data.user) {
+        API.setSession(data.token, data.user);
+        window.UI.toast('Welcome, trainer!');
+        window.App.enterDashboard();
+        return;
+      }
       verificationToken = data.verificationToken;
       hideAllAuthForms(); document.getElementById('trainerVerifyForm').classList.remove('hidden');
-      showMsg(data.message, 'success');
+      showMsg(data.message || 'Verification required', 'success');
     } catch (err) { showMsg(err.message); }
   }
   async function handleTrainerVerify(e) {

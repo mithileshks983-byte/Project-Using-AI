@@ -31,11 +31,12 @@
   function render() {
     const tbody = document.getElementById('customerTableBody');
     if (!customers.length) {
-      tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;color:#9aa7b7;padding:2rem;">No customers found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;color:#9aa7b7;padding:2rem;">No customers found.</td></tr>';
       return;
     }
     tbody.innerHTML = customers.map(c => `
       <tr>
+        <td>${c.photo_path ? `<img src="${esc(c.photo_path)}" alt="photo" style="width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,0.1)">` : '<span style="color:#9aa7b7">—</span>'}</td>
         <td>${esc(c.full_name)}</td><td>${esc(c.age)}</td><td>${esc(c.gender)}</td>
         <td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${esc(c.package_name)}</td>
         <td>${esc(c.start_date)}</td><td>${esc(c.end_date)}</td><td>₹${Number(c.amount_paid).toLocaleString('en-IN')}</td>
@@ -75,16 +76,21 @@
   async function saveCustomer(e) {
     e.preventDefault();
     const f = e.target.elements;
-    const payload = {
-      fullName: f.fullName.value.trim(), age: Number(f.age.value), gender: f.gender.value,
-      phone: f.phone.value.trim(), email: f.email.value.trim(), packageId: Number(f.packageId.value),
-      startDate: f.startDate.value, amountPaid: Number(f.amountPaid.value),
-      password: f.password.value
-    };
+    const fd = new FormData();
+    fd.append('fullName', f.fullName.value.trim());
+    fd.append('age', f.age.value);
+    fd.append('gender', f.gender.value);
+    fd.append('phone', f.phone.value.trim());
+    fd.append('email', f.email.value.trim());
+    fd.append('packageId', f.packageId.value);
+    fd.append('startDate', f.startDate.value);
+    fd.append('amountPaid', f.amountPaid.value);
+    if (f.password.value) fd.append('password', f.password.value);
+    if (f.photo && f.photo.files[0]) fd.append('photo', f.photo.files[0]);
     const id = f.id.value;
     try {
-      if (id) await API.put('/api/customers/' + id, payload);
-      else await API.post('/api/customers', payload);
+      if (id) await API.put('/api/customers/' + id, fd);
+      else await API.post('/api/customers', fd);
       window.UI.toast(id ? 'Customer updated' : 'Customer added');
       closeModal();
       await loadCustomers();

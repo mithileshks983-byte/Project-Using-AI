@@ -40,18 +40,9 @@ router.post('/trainer/login', asyncHandler(async (req, res) => {
   const trainer = rows[0];
   if (!trainer || !(await bcrypt.compare(password, trainer.password_hash))) return res.status(401).json({ error: 'Invalid credentials' });
   if (trainer.status !== 'approved') return res.status(403).json({ error: `Trainer account is ${trainer.status}. Owner approval required.` });
-
-  const code = generateOtp();
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-  await pool.query('INSERT INTO trainer_verifications (trainer_id, code, expires_at) VALUES (?, ?, ?)', [trainer.id, code, expiresAt]);
-  const verificationToken = signToken({ id: trainer.id, role: 'trainer_pending', purpose: 'trainer_verification' });
-  await sendNotification({
-    toEmail: trainer.email, toPhone: trainer.phone,
-    subject: 'Gym Management Trainer Verification Code',
-    text: `Your Gym Management verification code is ${code}. It expires in 10 minutes. Do not share this code.`
-  });
-  console.log(`[auth] Trainer verification OTP for ${trainer.employee_id}: ${code}`);
-  res.json({ message: 'Verification code sent to your registered mobile number/email.', verificationToken });
+  await pool.query('UPDATE trainers SET is_verified = 1 WHERE id = ?', [trainer.id]);
+  const token = signToken({ id: trainer.id, role: 'trainer', name: trainer.name, email: trainer.email, employeeId: trainer.employee_id });
+  res.json({ token, user: { id: trainer.id, role: 'trainer', name: trainer.name, email: trainer.email, employeeId: trainer.employee_id } });
 }));
 
 router.post('/trainer/verify', asyncHandler(async (req, res) => {

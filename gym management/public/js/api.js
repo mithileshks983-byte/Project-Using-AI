@@ -8,7 +8,9 @@
   function clearSession() { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY); }
 
   async function request(path, options = {}) {
-    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    const isForm = options.body instanceof FormData;
+    const headers = { ...(options.headers || {}) };
+    if (!isForm) headers['Content-Type'] = 'application/json';
     const token = getToken();
     if (token) headers.Authorization = 'Bearer ' + token;
     const res = await fetch(path, { ...options, headers });
