@@ -21,6 +21,9 @@ async function seed() {
 
   await pool.query('SET FOREIGN_KEY_CHECKS = 0');
   try {
+    if (await tableExists('progress_entries')) {
+      await pool.query('TRUNCATE TABLE progress_entries');
+    }
     await pool.query('TRUNCATE TABLE transactions');
     await pool.query('TRUNCATE TABLE customers');
     await pool.query('TRUNCATE TABLE password_resets');

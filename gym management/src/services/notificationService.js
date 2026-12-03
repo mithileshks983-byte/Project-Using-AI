@@ -57,10 +57,54 @@ function metaWhatsAppConfig() {
   };
 }
 
-async function sendTwilioMessage({ to, from, text }) {
+// Approved WhatsApp message templates. Business-initiated messages (like renewal
+// reminders) must use a template on the Meta Cloud API and with Twilio Content API.
+function whatsappTemplateConfig() {
+  const genericMeta = process.env.WHATSAPP_TEMPLATE_NAME || '';
+  const genericTwilio = process.env.TWILIO_CONTENT_SID || '';
+  return {
+    language: process.env.WHATSAPP_TEMPLATE_LANG || 'en',
+    params: String(process.env.WHATSAPP_TEMPLATE_PARAMS || '').trim(),
+    meta: {
+      expiry_soon: process.env.WHATSAPP_TEMPLATE_EXPIRY_SOON || genericMeta,
+      expiry_today: process.env.WHATSAPP_TEMPLATE_EXPIRY_TODAY || genericMeta,
+      payment_recorded: process.env.WHATSAPP_TEMPLATE_PAYMENT || genericMeta
+    },
+    twilio: {
+      expiry_soon: process.env.TWILIO_CONTENT_SID_EXPIRY_SOON || genericTwilio,
+      expiry_today: process.env.TWILIO_CONTENT_SID_EXPIRY_TODAY || genericTwilio,
+      payment_recorded: process.env.TWILIO_CONTENT_SID_PAYMENT || genericTwilio
+    }
+  };
+}
+
+function templateValues(template, cfg) {
+  if (!template || !template.variables) return [];
+  const order = cfg.params
+    ? cfg.params.split(',').map((key) => key.trim()).filter(Boolean)
+    : (template.order || Object.keys(template.variables));
+  return order.map((key) => {
+    const value = template.variables[key];
+    return value == null ? '' : String(value);
+  });
+}
+
+function twilioContentVariables(values) {
+  const vars = {};
+  values.forEach((value, index) => { vars[String(index + 1)] = value; });
+  return vars;
+}
+
+async function sendTwilioMessage({ to, from, text, contentSid, contentVariables }) {
   const cfg = twilioConfig();
   if (!cfg.enabled || !from || !to) return { skipped: true };
-  const body = new URLSearchParams({ To: to, From: from, Body: text });
+  const body = new URLSearchParams({ To: to, From: from });
+  if (contentSid) {
+    body.set('ContentSid', contentSid);
+    if (contentVariables) body.set('ContentVariables', JSON.stringify(contentVariables));
+  } else {
+    body.set('Body', text || '');
+  }
   const auth = Buffer.from(`${cfg.sid}:${cfg.token}`).toString('base64');
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${cfg.sid}/Messages.json`, {
     method: 'POST',
@@ -78,9 +122,36 @@ async function sendTwilioMessage({ to, from, text }) {
   return { ok: true, status: res.status };
 }
 
-async function sendMetaWhatsApp({ to, text }) {
+async function sendMetaWhatsApp({ to, text, template }) {
   const cfg = metaWhatsAppConfig();
   if (!cfg.enabled || !to) return { skipped: true };
+
+  let payload;
+  if (template && template.name) {
+    payload = {
+      messaging_product: 'whatsapp',
+      to: to.replace(/^\+/, ''),
+      type: 'template',
+      template: {
+        name: template.name,
+        language: { code: template.language || 'en' }
+      }
+    };
+    if (template.values && template.values.length) {
+      payload.template.components = [{
+        type: 'body',
+        parameters: template.values.map((value) => ({ type: 'text', text: value }))
+      }];
+    }
+  } else {
+    payload = {
+      messaging_product: 'whatsapp',
+      to: to.replace(/^\+/, ''),
+      type: 'text',
+      text: { body: text }
+    };
+  }
+
   const res = await fetch(`https://graph.facebook.com/${cfg.version}/${cfg.phoneNumberId}/messages`, {
     method: 'POST',
     headers: {
@@ -88,12 +159,7 @@ async function sendMetaWhatsApp({ to, text }) {
       'Content-Type': 'application/json'
     },
     signal: AbortSignal.timeout(20000),
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: to.replace(/^\+/, ''),
-      type: 'text',
-      text: { body: text }
-    })
+    body: JSON.stringify(payload)
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
@@ -178,31 +244,57 @@ async function sendSms({ toPhone, text }) {
   }
 }
 
-async function sendWhatsApp({ toPhone, text }) {
+async function sendWhatsApp({ toPhone, text, template }) {
   if (!toPhone || !channelEnabled('whatsapp')) return 'skipped';
   const to = normalizePhone(toPhone);
   if (!to) return 'skipped';
   const twilio = twilioConfig();
   const meta = metaWhatsAppConfig();
+  const tplCfg = whatsappTemplateConfig();
+  const key = template && template.key ? template.key : '';
+  const values = templateValues(template, tplCfg);
+  const metaTemplateName = key ? tplCfg.meta[key] : '';
+  const twilioContentSid = key ? tplCfg.twilio[key] : '';
 
   try {
     if (twilio.enabled && twilio.whatsappFrom) {
       await sendTwilioMessage({
         to: `whatsapp:${to}`,
         from: twilio.whatsappFrom.startsWith('whatsapp:') ? twilio.whatsappFrom : `whatsapp:${twilio.whatsappFrom}`,
-        text
+        text,
+        contentSid: twilioContentSid || undefined,
+        contentVariables: twilioContentSid ? twilioContentVariables(values) : undefined
       });
       return 'sent';
     }
     if (meta.enabled) {
-      await sendMetaWhatsApp({ to, text });
+      await sendMetaWhatsApp({
+        to,
+        text,
+        template: metaTemplateName
+          ? { name: metaTemplateName, language: tplCfg.language, values }
+          : null
+      });
       return 'sent';
     }
     if (process.env.WHATSAPP_WEBHOOK_URL) {
-      const result = await postWebhook(process.env.WHATSAPP_WEBHOOK_URL, { channel: 'whatsapp', to, text });
+      const result = await postWebhook(process.env.WHATSAPP_WEBHOOK_URL, {
+        channel: 'whatsapp',
+        to,
+        text,
+        template: key
+          ? { key, name: metaTemplateName || null, sid: twilioContentSid || null, values }
+          : null
+      });
       return result.ok ? 'sent' : 'failed';
     }
-    console.log('[notify][whatsapp:dry-run]', { to, text });
+    console.log('[notify][whatsapp:dry-run]', {
+      to,
+      text,
+      template: key
+        ? { key, name: metaTemplateName || null, sid: twilioContentSid || null, values }
+        : null
+    });
     return 'logged';
   } catch (err) {
     console.error('[notify] WhatsApp error:', err.message);
@@ -210,7 +302,7 @@ async function sendWhatsApp({ toPhone, text }) {
   }
 }
 
-async function sendNotification({ toEmail, toPhone, subject, text, html, channels }) {
+async function sendNotification({ toEmail, toPhone, subject, text, html, channels, whatsappTemplate }) {
   const results = { email: 'skipped', sms: 'skipped', whatsapp: 'skipped' };
   const requested = resolveChannels(channels);
 
@@ -220,7 +312,7 @@ async function sendNotification({ toEmail, toPhone, subject, text, html, channel
     } else if (channel === 'sms') {
       results.sms = await sendSms({ toPhone, text });
     } else if (channel === 'whatsapp') {
-      results.whatsapp = await sendWhatsApp({ toPhone, text });
+      results.whatsapp = await sendWhatsApp({ toPhone, text, template: whatsappTemplate });
     }
   }));
 
@@ -232,15 +324,45 @@ function templates() {
   return {
     paymentRecorded: (c) => ({
       subject: `Payment Received - ${c.packageName} | 365 FITNESS`,
-      text: `Hi ${c.fullName}, we received your payment of ₹${Number(c.amount).toLocaleString('en-IN')} for the ${c.packageName} package. Your membership is active from ${c.startDate} to ${c.endDate}. - 365 FITNESS`
+      text: `Hi ${c.fullName}, we received your payment of ₹${Number(c.amount).toLocaleString('en-IN')} for the ${c.packageName} package. Your membership is active from ${c.startDate} to ${c.endDate}. - 365 FITNESS`,
+      whatsappTemplate: {
+        key: 'payment_recorded',
+        order: ['fullName', 'packageName', 'amount', 'startDate', 'endDate'],
+        variables: {
+          fullName: c.fullName,
+          packageName: c.packageName,
+          amount: Number(c.amount).toLocaleString('en-IN'),
+          startDate: c.startDate,
+          endDate: c.endDate
+        }
+      }
     }),
     expirySoon: (c) => ({
       subject: `Your 365 FITNESS membership expires in ${c.daysLeft} day${c.daysLeft === 1 ? '' : 's'}`,
-      text: `Hi ${c.fullName}, your ${c.packageName} membership expires on ${c.endDate} (in ${c.daysLeft} day${c.daysLeft === 1 ? '' : 's'}). Please renew to avoid interruption. - 365 FITNESS`
+      text: `Hi ${c.fullName}, your ${c.packageName} membership expires on ${c.endDate} (in ${c.daysLeft} day${c.daysLeft === 1 ? '' : 's'}). Please renew to avoid interruption. - 365 FITNESS`,
+      whatsappTemplate: {
+        key: 'expiry_soon',
+        order: ['fullName', 'packageName', 'endDate', 'daysLeft'],
+        variables: {
+          fullName: c.fullName,
+          packageName: c.packageName,
+          endDate: c.endDate,
+          daysLeft: String(c.daysLeft)
+        }
+      }
     }),
     expiryToday: (c) => ({
       subject: 'Your 365 FITNESS membership expires today',
-      text: `Hi ${c.fullName}, your ${c.packageName} membership expires today (${c.endDate}). Renew now to keep your access active. - 365 FITNESS`
+      text: `Hi ${c.fullName}, your ${c.packageName} membership expires today (${c.endDate}). Renew now to keep your access active. - 365 FITNESS`,
+      whatsappTemplate: {
+        key: 'expiry_today',
+        order: ['fullName', 'packageName', 'endDate'],
+        variables: {
+          fullName: c.fullName,
+          packageName: c.packageName,
+          endDate: c.endDate
+        }
+      }
     }),
     resetCode: (c) => ({
       subject: '365 FITNESS Password Reset Code',
@@ -259,5 +381,6 @@ module.exports = {
   normalizePhone,
   wasDelivered,
   twilioConfig,
-  metaWhatsAppConfig
+  metaWhatsAppConfig,
+  whatsappTemplateConfig
 };

@@ -16,13 +16,17 @@ Only two login roles exist:
 ## Features
 
 - 365 FITNESS branding with a dark, responsive neon UI.
-- Owner dashboard: revenue, monthly income, pending renewals, active members, all-client management, trainer management, transaction filters.
+- Owner dashboard: revenue, monthly income, pending renewals, active members, all-client management, transaction filters.
+- Owner can add, approve/reject, and delete trainer accounts.
 - Trainer dashboard: assigned clients, add/edit/delete, search, status badges, photo thumbnails.
 - Client photo upload via multer + live webcam capture fallback.
+- **Client progress tracking**: weight, body fat, chest/waist/hips/arms/thighs measurements, notes, and progress photos.
+- **Data export and backup**: CSV downloads for clients, transactions, trainers, progress, and packages, plus a full JSON backup.
 - AI Workout Planner, AI Diet Planner, and AI BMI Checker built into the chat widget.
 - **365 FITNESS AI help chat** available on every page from the bottom-right button. It uses Gemini or OpenAI when a key is configured, with a built-in local gym assistant as fallback.
 - **WhatsApp and SMS expiry reminders** sent exactly 5 days before expiry and again on expiry day (plus email when SMTP is configured).
-- Daily cron at 00:00 to update statuses and dispatch reminders.
+- **WhatsApp template messages** for renewal reminders and payment receipts (Meta Cloud API or Twilio Content API).
+- Daily cron at 00:00 to update statuses and dispatch reminders, with an owner-side "Run check now" button.
 - JWT authentication with Owner/Trainer role enforcement.
 - Password reset codes for Owner/Trainer only.
 
@@ -37,6 +41,7 @@ gym management/
   scripts/
     seed.js
     seed.sql
+    migrate.js
   public/
     index.html
     css/styles.css
@@ -47,9 +52,12 @@ gym management/
       trainer.js
       owner.js
       help.js
-    uploads/customers/
+    uploads/
+      customers/
+      progress/
   src/
     config/db.js
+    config/ensureSchema.js
     middleware/auth.js
     routes/
       auth.js
@@ -159,11 +167,47 @@ WHATSAPP_WEBHOOK_URL=https://your-gateway/whatsapp
 Webhooks receive `{ "channel": "sms", "to": "+9199...", "text": "..." }`.
 Without credentials, messages are logged to the server console as a dry run instead of being sent.
 
+### WhatsApp template messages for renewals
+
+WhatsApp does not allow free-form business-initiated messages outside the 24-hour customer window, so renewal reminders must use an approved template. Create the template in **Meta WhatsApp Manager** (or a Twilio Content template) and add its name/SID to `.env`:
+
+```env
+WHATSAPP_TEMPLATE_LANG=en
+
+# Meta Cloud API template names
+WHATSAPP_TEMPLATE_EXPIRY_SOON=membership_expiry_soon
+WHATSAPP_TEMPLATE_EXPIRY_TODAY=membership_expiry_today
+WHATSAPP_TEMPLATE_PAYMENT=payment_received
+
+# Twilio Content API template SIDs (if using Twilio)
+TWILIO_CONTENT_SID_EXPIRY_SOON=HXxxxxxxxxxxxxxxxx
+TWILIO_CONTENT_SID_EXPIRY_TODAY=HXxxxxxxxxxxxxxxxx
+TWILIO_CONTENT_SID_PAYMENT=HXxxxxxxxxxxxxxxxx
+```
+
+Supported body variables, in order:
+
+| Template | Variables |
+|---|---|
+| `expiry_soon` | `{{1}}` full name, `{{2}}` package, `{{3}}` end date, `{{4}}` days left |
+| `expiry_today` | `{{1}}` full name, `{{2}}` package, `{{3}}` end date |
+| `payment_recorded` | `{{1}}` full name, `{{2}}` package, `{{3}}` amount, `{{4}}` start date, `{{5}}` end date |
+
+If a template is not configured, the app falls back to plain text. If no provider is configured, messages are logged to the console as a dry run. The Owner dashboard shows which channels and templates are active and has a **Run check now** button.
+
 ### 4. Create database and tables
 
 ```powershell
 mysql -u root -p < schema.sql
 ```
+
+For an existing database that was created before progress tracking was added, run:
+
+```powershell
+npm run migrate
+```
+
+The server also runs this safe schema check on every startup.
 
 ### 5. Seed required data
 
@@ -184,6 +228,26 @@ The seed truncates application tables and inserts only the required records:
 - **Client:** Mithilesh K S, Monthly package, 2026-12-03 → 2027-01-02, ₹1800, Active
 - **Packages:** Monthly ₹1800, 3 Months ₹4000, 6 Months ₹6500, Yearly ₹9500, PT 1 Month ₹5000, PT 3 Months ₹15000
 - **Transaction:** one initial ₹1800 payment, type `New`
+
+### Client progress photos and measurements
+
+Open the Owner or Trainer dashboard and click **Progress** on a client row. Each entry can store:
+
+- Weight and body fat
+- Chest, waist, hips, arms, and thighs measurements
+- Notes
+- A progress photo
+
+Trainers can only see and update progress for their own assigned clients. Owners can access every client. Progress photos are stored in `public/uploads/progress/`.
+
+### Data export and backup
+
+The Owner dashboard has a **Data Export & Backup** panel:
+
+- CSV exports for clients, transactions, trainers, progress, and packages
+- Full JSON backup of all application tables (password hashes are excluded)
+
+CSV exports open in Excel/Google Sheets. The JSON backup can be used for safe offline copies and migrations.
 
 ### 6. Start the server
 
@@ -215,11 +279,18 @@ Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
 - `POST /api/auth/reset-password`
 - `GET /api/auth/me`
 - `GET/POST/PUT/DELETE /api/customers` (Owner/Trainer only; multipart photo upload)
+- `GET/POST /api/customers/:id/progress` (measurements + progress photo)
+- `DELETE /api/customers/:id/progress/:entryId`
 - `GET /api/owner/stats`
 - `GET /api/owner/transactions`
 - `GET/POST /api/owner/trainers`
 - `PATCH /api/owner/trainers/:id/status`
+- `DELETE /api/owner/trainers/:id` (blocked when clients or transactions are linked)
 - `GET /api/owner/customers`
+- `GET /api/owner/export/:type` (`clients`, `transactions`, `trainers`, `progress`, `packages`)
+- `GET /api/owner/backup` (full JSON backup)
+- `GET /api/owner/notifications/status`
+- `POST /api/owner/notifications/run-expiry`
 - `GET /api/packages`
 - `POST /api/ai/workout-plan` (public, rate-limited, used by chat)
 - `POST /api/ai/diet-plan` (public, rate-limited, used by chat)
@@ -228,3 +299,30 @@ Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
 - `POST /api/ai/secure/workout-plan`, `/secure/diet-plan`, `/secure/bmi-check` (Owner/Trainer only)
 
 There is intentionally **no customer login or customer portal endpoint**.
+
+## Hosting for a permanent public URL
+
+Joining the app from outside the gym network requires a public URL. Two zero-cost approaches:
+
+### Cloudflare Tunnel (fastest, PC must stay on)
+
+The public URL is permanent, but the app only works while the PC and tunnel are running.
+
+1. Install `cloudflared` from https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+2. Start the app: `npm start`
+3. Run: `cloudflared tunnel --url http://localhost:3000`
+4. Use the generated `https://...trycloudflare.com` URL, or create a named tunnel on a free Cloudflare account for a stable URL.
+
+This gives HTTPS automatically, which is required for webcam access.
+
+### Render free tier + free MySQL
+
+Render can host the Node app for free, but the free web service sleeps after inactivity and needs an external MySQL database (for example Aiven or TiDB Cloud free tier).
+
+1. Push the project to GitHub.
+2. Create a Render **Web Service** from the repo, root directory `gym management`.
+3. Build command: `npm install`; start command: `npm start`.
+4. Add environment variables (`JWT_SECRET`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, AI/WhatsApp keys).
+5. Run `schema.sql` and `npm run seed` once against the hosted MySQL, then deploy.
+
+For a gym that uses this every day, a paid always-on host or a small VPS is more reliable than the free Render tier.

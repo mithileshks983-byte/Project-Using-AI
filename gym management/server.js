@@ -10,6 +10,7 @@ const packageRoutes = require('./src/routes/packages');
 const customerRoutes = require('./src/routes/customers');
 const ownerRoutes = require('./src/routes/owner');
 const aiRoutes = require('./src/routes/ai');
+const ensureSchema = require('./src/config/ensureSchema');
 const { startExpiryJob, runExpiryCheck } = require('./src/jobs/expiryJob');
 
 const app = express();
@@ -49,8 +50,18 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
 });
 
-app.listen(PORT, () => {
-  console.log(`365 FITNESS server running at http://localhost:${PORT}`);
-  startExpiryJob();
-  runExpiryCheck().catch((err) => console.error('[startup] Expiry check skipped:', err.message));
-});
+async function start() {
+  try {
+    await ensureSchema();
+  } catch (err) {
+    console.error('[db] Schema check failed:', err.message);
+  }
+
+  app.listen(PORT, () => {
+    console.log(`365 FITNESS server running at http://localhost:${PORT}`);
+    startExpiryJob();
+    runExpiryCheck().catch((err) => console.error('[startup] Expiry check skipped:', err.message));
+  });
+}
+
+start();

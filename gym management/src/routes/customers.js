@@ -22,6 +22,36 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024 } });
 
+const progressDir = path.join(__dirname, '..', '..', 'public', 'uploads', 'progress');
+fs.mkdirSync(progressDir, { recursive: true });
+
+const progressStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, progressDir),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg';
+    cb(null, `progress_${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext}`);
+  }
+});
+const uploadProgress = multer({ storage: progressStorage, limits: { fileSize: 5 * 1024 * 1024 } });
+
+function optionalNumber(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+async function accessibleCustomer(req, id) {
+  const [[existing]] = await pool.query(
+    'SELECT id, trainer_id, full_name FROM customers WHERE id = ?',
+    [id]
+  );
+  if (!existing) return { error: { status: 404, message: 'Customer not found' } };
+  if (req.user.role === 'trainer' && existing.trainer_id !== req.user.id) {
+    return { error: { status: 403, message: 'Forbidden: not your customer' } };
+  }
+  return { customer: existing };
+}
+
 async function defaultTrainerId() {
   const [[trainer]] = await pool.query(
     "SELECT id FROM trainers WHERE status = 'approved' ORDER BY id ASC LIMIT 1"
@@ -199,6 +229,106 @@ router.delete('/:id', asyncHandler(async (req, res) => {
 
   await pool.query('DELETE FROM customers WHERE id = ?', [id]);
   res.json({ message: 'Customer deleted' });
+}));
+
+// ---------- Client progress: photos and body measurements ----------
+
+router.get('/:id/progress', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const access = await accessibleCustomer(req, id);
+  if (access.error) return res.status(access.error.status).json({ error: access.error.message });
+
+  const [entries] = await pool.query(
+    `SELECT * FROM progress_entries
+     WHERE customer_id = ?
+     ORDER BY entry_date DESC, id DESC`,
+    [id]
+  );
+  res.json({ customerName: access.customer.full_name, entries });
+}));
+
+router.post('/:id/progress', uploadProgress.single('photo'), asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const access = await accessibleCustomer(req, id);
+  if (access.error) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(access.error.status).json({ error: access.error.message });
+  }
+
+  const body = req.body || {};
+  const entryDate = body.entryDate ? String(body.entryDate).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(400).json({ error: 'entryDate must be YYYY-MM-DD' });
+  }
+
+  const values = {
+    weight_kg: optionalNumber(body.weightKg),
+    body_fat_pct: optionalNumber(body.bodyFatPct),
+    chest_cm: optionalNumber(body.chestCm),
+    waist_cm: optionalNumber(body.waistCm),
+    hips_cm: optionalNumber(body.hipsCm),
+    arms_cm: optionalNumber(body.armsCm),
+    thighs_cm: optionalNumber(body.thighsCm)
+  };
+  const notes = body.notes ? String(body.notes).trim().slice(0, 500) : null;
+  const photoPath = req.file ? `/uploads/progress/${req.file.filename}` : null;
+
+  const hasMeasurement = Object.values(values).some((value) => value !== null);
+  if (!hasMeasurement && !notes && !photoPath) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(400).json({ error: 'Add at least one measurement, a note, or a photo' });
+  }
+
+  const [result] = await pool.query(
+    `INSERT INTO progress_entries
+       (customer_id, entry_date, weight_kg, body_fat_pct, chest_cm, waist_cm,
+        hips_cm, arms_cm, thighs_cm, notes, photo_path, recorded_by_role, recorded_by_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      entryDate,
+      values.weight_kg,
+      values.body_fat_pct,
+      values.chest_cm,
+      values.waist_cm,
+      values.hips_cm,
+      values.arms_cm,
+      values.thighs_cm,
+      notes,
+      photoPath,
+      req.user.role,
+      req.user.id
+    ]
+  );
+
+  const [[entry]] = await pool.query('SELECT * FROM progress_entries WHERE id = ?', [result.insertId]);
+  res.status(201).json({ message: 'Progress entry added', entry });
+}));
+
+router.delete('/:id/progress/:entryId', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const entryId = Number(req.params.entryId);
+  const access = await accessibleCustomer(req, id);
+  if (access.error) return res.status(access.error.status).json({ error: access.error.message });
+
+  const [[entry]] = await pool.query(
+    'SELECT * FROM progress_entries WHERE id = ? AND customer_id = ?',
+    [entryId, id]
+  );
+  if (!entry) return res.status(404).json({ error: 'Progress entry not found' });
+
+  await pool.query('DELETE FROM progress_entries WHERE id = ?', [entryId]);
+
+  if (entry.photo_path) {
+    const publicRoot = path.join(__dirname, '..', '..', 'public');
+    const absolute = path.resolve(publicRoot, entry.photo_path.replace(/^\/+/, ''));
+    if (absolute.startsWith(path.resolve(progressDir))) {
+      fs.promises.unlink(absolute).catch(() => {});
+    }
+  }
+
+  res.json({ message: 'Progress entry deleted' });
 }));
 
 module.exports = router;

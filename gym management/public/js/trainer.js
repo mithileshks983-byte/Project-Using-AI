@@ -44,6 +44,7 @@
         <td>${esc(String(c.start_date).slice(0,10))}</td><td>${esc(String(c.end_date).slice(0,10))}</td><td>${money(c.amount_paid)}</td>
         <td>${badge(c.status)}</td>
         <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" data-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
           <button class="btn btn-ghost btn-sm" data-edit="${c.id}">Edit</button>
           <button class="btn btn-ghost btn-sm" data-del="${c.id}" style="color:#ff9aa2;">Delete</button>
         </div></td>
@@ -132,6 +133,11 @@
   async function onTableClick(e) {
     const edit = e.target.closest('[data-edit]');
     const del = e.target.closest('[data-del]');
+    const progress = e.target.closest('[data-progress]');
+    if (progress) {
+      openProgress(progress.dataset.progress, progress.dataset.name);
+      return;
+    }
     if (edit) {
       const c = customers.find(x => String(x.id) === edit.dataset.edit);
       if (c) openModal(c);
@@ -177,6 +183,90 @@
     }, 'image/jpeg');
   }
 
+  // Progress photos and body measurements
+  let progressCustomerId = null;
+
+  function renderProgress(entries) {
+    const list = document.getElementById('progressList');
+    if (!entries.length) {
+      list.innerHTML = '<p class="muted">No progress entries yet. Add the first one above.</p>';
+      return;
+    }
+    const fields = [
+      ['Weight', 'weight_kg', 'kg'],
+      ['Body fat', 'body_fat_pct', '%'],
+      ['Chest', 'chest_cm', 'cm'],
+      ['Waist', 'waist_cm', 'cm'],
+      ['Hips', 'hips_cm', 'cm'],
+      ['Arms', 'arms_cm', 'cm'],
+      ['Thighs', 'thighs_cm', 'cm']
+    ];
+    list.innerHTML = entries.map((entry) => {
+      const metrics = fields
+        .filter(([, key]) => entry[key] !== null && entry[key] !== undefined && entry[key] !== '')
+        .map(([label, key, unit]) => `<span><strong>${Number(entry[key]).toLocaleString('en-IN')}</strong> ${unit} <em>${label}</em></span>`)
+        .join('');
+      return `<article class="progress-entry">
+        <div class="progress-entry-head">
+          <div><strong>${esc(String(entry.entry_date).slice(0, 10))}</strong><span class="muted"> recorded by ${esc(entry.recorded_by_role)}</span></div>
+          <button class="btn btn-ghost btn-sm" data-progress-del="${entry.id}" style="color:#ff9aa2;">Delete</button>
+        </div>
+        ${metrics ? `<div class="progress-metrics">${metrics}</div>` : ''}
+        ${entry.notes ? `<p class="progress-notes">${esc(entry.notes)}</p>` : ''}
+        ${entry.photo_path ? `<a class="progress-photo-link" href="${esc(entry.photo_path)}" target="_blank" rel="noopener"><img class="progress-photo" src="${esc(entry.photo_path)}" alt="Progress photo"></a>` : ''}
+      </article>`;
+    }).join('');
+  }
+
+  async function loadProgress() {
+    const list = document.getElementById('progressList');
+    if (!progressCustomerId) return;
+    list.innerHTML = '<p class="muted">Loading progress...</p>';
+    try {
+      const data = await API.get(`/api/customers/${progressCustomerId}/progress`);
+      renderProgress(data.entries || []);
+    } catch (err) {
+      list.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    }
+  }
+
+  async function openProgress(id, name) {
+    progressCustomerId = Number(id);
+    const form = document.getElementById('progressForm');
+    form.reset();
+    form.elements.customerId.value = id;
+    form.elements.entryDate.value = new Date().toISOString().slice(0, 10);
+    document.getElementById('progressModalTitle').textContent = name ? `${name} - Progress` : 'Client Progress';
+    window.UI.setMsg('progressMsg', '', '');
+    document.getElementById('progressModal').classList.remove('hidden');
+    await loadProgress();
+  }
+
+  function closeProgress() {
+    document.getElementById('progressModal').classList.add('hidden');
+    document.getElementById('progressForm').reset();
+    progressCustomerId = null;
+  }
+
+  async function saveProgress(e) {
+    e.preventDefault();
+    if (!progressCustomerId) return;
+    const form = e.target;
+    const fd = new FormData(form);
+    fd.delete('customerId');
+    try {
+      await API.request(`/api/customers/${progressCustomerId}/progress`, { method: 'POST', body: fd });
+      form.reset();
+      form.elements.customerId.value = String(progressCustomerId);
+      form.elements.entryDate.value = new Date().toISOString().slice(0, 10);
+      window.UI.setMsg('progressMsg', 'Progress saved.', 'success');
+      window.UI.toast('Progress saved');
+      await loadProgress();
+    } catch (err) {
+      window.UI.setMsg('progressMsg', err.message, 'error');
+    }
+  }
+
   function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
   async function loadOwnerCustomers() {
@@ -195,6 +285,7 @@
         <td>${esc(c.full_name)}</td><td>${esc(c.trainer_name || '-')}</td><td>${esc(c.phone)}</td><td>${esc(c.package_name)}</td>
         <td>${esc(String(c.end_date).slice(0,10))}</td><td>${badge(c.status)}</td>
         <td><div class="actions">
+          <button class="btn btn-ghost btn-sm" data-owner-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
           <button class="btn btn-ghost btn-sm" data-owner-edit="${c.id}">Edit</button>
           <button class="btn btn-ghost btn-sm" data-owner-del="${c.id}" style="color:#ff9aa2;">Delete</button>
         </div></td>
@@ -212,6 +303,11 @@
     document.getElementById('ownerCustomerTableBody').addEventListener('click', async (e) => {
       const del = e.target.closest('[data-owner-del]');
       const edit = e.target.closest('[data-owner-edit]');
+      const progress = e.target.closest('[data-owner-progress]');
+      if (progress) {
+        openProgress(progress.dataset.ownerProgress, progress.dataset.name);
+        return;
+      }
       if (del) {
         if (!confirm('Delete this client?')) return;
         try { await API.del('/api/owner/customers/' + del.dataset.ownerDel); window.UI.toast('Client deleted'); await loadOwnerCustomers(); await loadStatsSafe(); }
@@ -230,6 +326,19 @@
     document.getElementById('startWebcam').addEventListener('click', startWebcam);
     document.getElementById('stopWebcam').addEventListener('click', stopWebcam);
     document.getElementById('capturePhoto').addEventListener('click', capturePhoto);
+    document.getElementById('closeProgressModal').addEventListener('click', closeProgress);
+    document.getElementById('cancelProgressBtn').addEventListener('click', closeProgress);
+    document.getElementById('progressForm').addEventListener('submit', saveProgress);
+    document.getElementById('progressList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-progress-del]');
+      if (!btn || !progressCustomerId) return;
+      if (!confirm('Delete this progress entry?')) return;
+      try {
+        await API.del(`/api/customers/${progressCustomerId}/progress/${btn.dataset.progressDel}`);
+        window.UI.toast('Progress entry deleted');
+        await loadProgress();
+      } catch (err) { window.UI.toast(err.message, true); }
+    });
     document.getElementById('customerPackage').addEventListener('change', (e) => {
       const opt = e.target.selectedOptions[0];
       if (opt && opt.dataset.price && !document.getElementById('customerForm').elements.id.value) {

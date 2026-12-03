@@ -5,6 +5,7 @@ CREATE DATABASE IF NOT EXISTS gym_management;
 USE gym_management;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS progress_entries;
 DROP TABLE IF EXISTS transactions;
 DROP TABLE IF EXISTS customers;
 DROP TABLE IF EXISTS password_resets;
@@ -75,6 +76,27 @@ CREATE TABLE customers (
   INDEX idx_name (full_name),
   INDEX idx_email (email),
   INDEX idx_phone (phone)
+) ENGINE=InnoDB;
+
+-- Client progress: weight, measurements, notes, and progress photos.
+CREATE TABLE progress_entries (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  customer_id INT NOT NULL,
+  entry_date DATE NOT NULL,
+  weight_kg DECIMAL(6,2) NULL,
+  body_fat_pct DECIMAL(5,2) NULL,
+  chest_cm DECIMAL(6,2) NULL,
+  waist_cm DECIMAL(6,2) NULL,
+  hips_cm DECIMAL(6,2) NULL,
+  arms_cm DECIMAL(6,2) NULL,
+  thighs_cm DECIMAL(6,2) NULL,
+  notes VARCHAR(500) NULL,
+  photo_path VARCHAR(255) NULL,
+  recorded_by_role ENUM('owner', 'trainer') NOT NULL,
+  recorded_by_id INT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_progress_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE,
+  INDEX idx_progress_customer_date (customer_id, entry_date)
 ) ENGINE=InnoDB;
 
 -- Transactions / payment history

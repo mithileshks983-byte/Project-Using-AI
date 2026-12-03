@@ -83,8 +83,8 @@
         <h2>SMART FITNESS <span class="accent">TOOLS</span></h2>
       </div>
       <div class="ai-public-note glass">
-        <p>Login to access AI Workout Planner, AI Diet Planner, and AI BMI & Progress Checker from your dashboard.</p>
-        <button class="btn btn-primary" onclick="document.getElementById('navLoginBtn').click()">Login to Use AI Tools</button>
+        <p>Ask 365 AI in the bottom-right chat for a workout plan, diet plan, or BMI check. Staff can also save client progress photos and measurements from the dashboard.</p>
+        <button class="btn btn-primary" onclick="document.getElementById('helpToggle') && document.getElementById('helpToggle').click()">Ask 365 AI</button>
       </div>
     </section>
 
@@ -269,6 +269,31 @@
           </table>
         </div>
       </div>
+
+      <div class="panel-grid" style="margin-top:1.5rem;">
+        <div class="panel glass">
+          <div class="panel-head">
+            <h3>Expiry Reminders</h3>
+            <button class="btn btn-ghost btn-sm" id="runExpiryBtn">Run check now</button>
+          </div>
+          <div id="notifyStatus" class="notify-status"><p class="muted">Loading reminder status...</p></div>
+          <div id="notifyMsg" class="msg"></div>
+        </div>
+
+        <div class="panel glass">
+          <div class="panel-head"><h3>Data Export &amp; Backup</h3></div>
+          <p class="muted export-note">Download client, transaction, trainer, progress, and package data as CSV, or take a full JSON backup.</p>
+          <div class="export-actions">
+            <button class="btn btn-ghost btn-sm" data-export="clients">Clients CSV</button>
+            <button class="btn btn-ghost btn-sm" data-export="transactions">Transactions CSV</button>
+            <button class="btn btn-ghost btn-sm" data-export="trainers">Trainers CSV</button>
+            <button class="btn btn-ghost btn-sm" data-export="progress">Progress CSV</button>
+            <button class="btn btn-ghost btn-sm" data-export="packages">Packages CSV</button>
+            <button class="btn btn-primary btn-sm" data-backup>Full Backup (JSON)</button>
+          </div>
+          <div id="exportMsg" class="msg"></div>
+        </div>
+      </div>
     </section>
   </main>
 
@@ -314,6 +339,39 @@
         </div>
       </form>
       <div id="customerFormMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <!-- CLIENT PROGRESS MODAL -->
+  <div class="modal hidden" id="progressModal">
+    <div class="modal-card glass progress-card">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" style="margin-bottom:.25rem;">Client Progress</p>
+          <h3 id="progressModalTitle">Progress</h3>
+        </div>
+        <button class="icon-btn" id="closeProgressModal" type="button" aria-label="Close progress">&times;</button>
+      </div>
+
+      <form id="progressForm" class="form-grid" enctype="multipart/form-data">
+        <input type="hidden" name="customerId">
+        <label>Date <input name="entryDate" type="date" required class="input"></label>
+        <label>Weight (kg) <input name="weightKg" type="number" min="20" max="300" step="0.1" class="input" placeholder="72.5"></label>
+        <label>Body Fat (%) <input name="bodyFatPct" type="number" min="1" max="70" step="0.1" class="input" placeholder="18"></label>
+        <label>Chest (cm) <input name="chestCm" type="number" min="30" max="200" step="0.1" class="input"></label>
+        <label>Waist (cm) <input name="waistCm" type="number" min="30" max="200" step="0.1" class="input"></label>
+        <label>Hips (cm) <input name="hipsCm" type="number" min="30" max="200" step="0.1" class="input"></label>
+        <label>Arms (cm) <input name="armsCm" type="number" min="10" max="100" step="0.1" class="input"></label>
+        <label>Thighs (cm) <input name="thighsCm" type="number" min="20" max="120" step="0.1" class="input"></label>
+        <label class="progress-wide">Notes <input name="notes" class="input" maxlength="500" placeholder="Feeling stronger, clothes fitting better..."></label>
+        <label class="progress-wide">Progress photo <input name="photo" type="file" accept="image/*" class="input"></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" id="cancelProgressBtn">Close</button>
+          <button type="submit" class="btn btn-primary">Save Progress</button>
+        </div>
+      </form>
+      <div id="progressMsg" class="msg"></div>
+      <div id="progressList" class="progress-list"><p class="muted">No progress entries yet.</p></div>
     </div>
   </div>
 

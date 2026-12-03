@@ -10,7 +10,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "seed": "node scripts/seed.js",
-    "seed:sql": "mysql -u root -p gym_management < scripts/seed.sql"
+    "seed:sql": "mysql -u root -p gym_management < scripts/seed.sql",
+    "migrate": "node scripts/migrate.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

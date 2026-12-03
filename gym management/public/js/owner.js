@@ -69,13 +69,106 @@
         <td><div class="actions">
           ${t.status !== 'approved' ? `<button class="btn btn-primary btn-sm" data-trainer-status="${t.id}" data-status="approved">Approve</button>` : ''}
           ${t.status !== 'rejected' ? `<button class="btn btn-ghost btn-sm" data-trainer-status="${t.id}" data-status="rejected">Reject</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-trainer-delete="${t.id}" data-name="${esc(t.name)}" style="color:#ff9aa2;">Delete</button>
         </div></td>
       </tr>`).join('');
+  }
+
+  async function loadNotificationStatus() {
+    const el = document.getElementById('notifyStatus');
+    if (!el) return;
+    try {
+      const d = await API.get('/api/owner/notifications/status');
+      const channelRow = (name, channel) => `
+        <div class="notify-row">
+          <span>${esc(name)}</span>
+          <span class="badge ${channel.enabled ? 'badge-active' : 'badge-expired'}">${channel.enabled ? 'Enabled' : 'Off'}</span>
+          <em>${esc(channel.provider)}</em>
+        </div>`;
+      const templateRow = (name, tpl) => `
+        <div class="notify-row">
+          <span>${esc(name)}</span>
+          <span class="badge ${(tpl.metaName || tpl.twilioContentSid) ? 'badge-active' : 'badge-soon'}">${(tpl.metaName || tpl.twilioContentSid) ? 'Template' : 'Plain text'}</span>
+          <em>${esc(tpl.metaName || (tpl.twilioContentSid ? 'Twilio Content SID' : 'not configured'))}</em>
+        </div>`;
+      el.innerHTML = `
+        <div class="notify-grid">
+          <div>
+            <p class="notify-title">Channels</p>
+            ${channelRow('WhatsApp', d.channels.whatsapp)}
+            ${channelRow('SMS', d.channels.sms)}
+            ${channelRow('Email', d.channels.email)}
+          </div>
+          <div>
+            <p class="notify-title">WhatsApp templates</p>
+            ${templateRow('Expiry soon', d.templates.expirySoon)}
+            ${templateRow('Expiry today', d.templates.expiryToday)}
+            ${templateRow('Payment receipt', d.templates.paymentRecorded)}
+          </div>
+        </div>
+        <p class="notify-meta">Schedule: ${esc(d.schedule)} &middot; ${Number(d.reminderWindow || 0)} in the 5-day reminder window &middot; ${Number(d.expiresToday || 0)} expiring today.</p>`;
+    } catch (err) {
+      el.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    }
+  }
+
+  function setExportMsg(id, text, type) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (!text) { el.className = 'msg'; el.textContent = ''; return; }
+    el.className = 'msg ' + (type === 'success' ? 'success' : 'error');
+    el.textContent = text;
+  }
+
+  async function handleExport(type) {
+    setExportMsg('exportMsg', '', '');
+    try {
+      await API.download(`/api/owner/export/${type}`, `365fitness-${type}.csv`);
+      setExportMsg('exportMsg', `${type} export downloaded.`, 'success');
+    } catch (err) {
+      setExportMsg('exportMsg', err.message, 'error');
+    }
+  }
+
+  async function handleBackup() {
+    setExportMsg('exportMsg', '', '');
+    try {
+      await API.download('/api/owner/backup', '365fitness-backup.json');
+      setExportMsg('exportMsg', 'Full backup downloaded.', 'success');
+    } catch (err) {
+      setExportMsg('exportMsg', err.message, 'error');
+    }
+  }
+
+  async function runExpiryNow() {
+    const btn = document.getElementById('runExpiryBtn');
+    if (!confirm('Run the expiry check now? This can send WhatsApp, SMS, and email reminders.')) return;
+    if (btn) btn.disabled = true;
+    setExportMsg('notifyMsg', 'Running expiry check...', 'success');
+    try {
+      const d = await API.post('/api/owner/notifications/run-expiry', {});
+      setExportMsg('notifyMsg', `Checked ${d.checked} clients. ${d.updated} status update(s), ${d.notified} reminder(s) sent.`, 'success');
+      await loadNotificationStatus();
+    } catch (err) {
+      setExportMsg('notifyMsg', err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   function init() {
     document.getElementById('txFilterBtn').addEventListener('click', loadTransactions);
     document.getElementById('ownerTrainerTableBody').addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-trainer-delete]');
+      if (del) {
+        if (!confirm(`Delete trainer ${del.dataset.name}? This only works when no clients or transactions are linked.`)) return;
+        try {
+          await API.del(`/api/owner/trainers/${del.dataset.trainerDelete}`);
+          window.UI.toast('Trainer deleted');
+          await loadTrainers();
+        } catch (err) { window.UI.toast(err.message, true); }
+        return;
+      }
       const btn = e.target.closest('[data-trainer-status]');
       if (!btn) return;
       try {
@@ -84,6 +177,13 @@
         await loadTrainers();
       } catch (err) { window.UI.toast(err.message, true); }
     });
+    document.querySelectorAll('[data-export]').forEach((btn) => {
+      btn.addEventListener('click', () => handleExport(btn.dataset.export));
+    });
+    const backupBtn = document.querySelector('[data-backup]');
+    if (backupBtn) backupBtn.addEventListener('click', handleBackup);
+    const runExpiryBtn = document.getElementById('runExpiryBtn');
+    if (runExpiryBtn) runExpiryBtn.addEventListener('click', runExpiryNow);
     const addBtn = document.getElementById('addTrainerBtn');
     const form = document.getElementById('addTrainerForm');
     const cancel = document.getElementById('cancelAddTrainer');
@@ -103,7 +203,7 @@
   }
 
   async function load() {
-    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers()]);
+    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadNotificationStatus()]);
     await Trainer.loadOwnerCustomers();
     const search = document.getElementById('ownerCustomerSearch');
     const filter = document.getElementById('ownerStatusFilter');

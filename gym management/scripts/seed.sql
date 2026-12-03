@@ -8,6 +8,17 @@ USE gym_management;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+-- progress_entries may be missing on databases created before progress tracking.
+SET @pe_exists := (
+  SELECT COUNT(*)
+  FROM information_schema.tables
+  WHERE table_schema = DATABASE() AND table_name = 'progress_entries'
+);
+SET @pe_sql := IF(@pe_exists > 0, 'TRUNCATE TABLE progress_entries', 'SELECT 1');
+PREPARE pe_stmt FROM @pe_sql;
+EXECUTE pe_stmt;
+DEALLOCATE PREPARE pe_stmt;
+
 TRUNCATE TABLE transactions;
 TRUNCATE TABLE customers;
 TRUNCATE TABLE password_resets;

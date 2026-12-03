@@ -301,14 +301,20 @@ function localHelpReply(message) {
   if (/diet|meal|nutrition|protein|calorie|food/.test(text)) {
     return 'Tap the Diet plan button at the top of this chat. Choose veg, non-veg, vegan, or keto, set a calorie target, and add allergies. I will return meals with calories and macros.';
   }
+  if (/progress photo|measurement|body fat|waist|chest|hips|inches/.test(text)) {
+    return 'Open your dashboard and tap Progress on a client row. You can add weight, body fat, chest, waist, hips, arms, thighs, notes, and progress photos. Owners can open any client; trainers can open their assigned clients.';
+  }
+  if (/export|backup|download|csv|data/.test(text)) {
+    return 'Owners can use the Data Export & Backup panel to download clients, transactions, trainers, progress, and packages as CSV, or take a full JSON backup.';
+  }
   if (/bmi|weight|height|progress/.test(text)) {
     return 'Tap the BMI check button at the top of this chat. Enter your height and weight and I will show your BMI, category, ideal weight range, and next steps.';
   }
   if (/trainer|owner|login|employee|access|password/.test(text)) {
-    return 'Staff login is available for Owner and Trainer only. Owners use email + password; trainers use Employee ID + password. Clients do not have login access.';
+    return 'Staff login is available for Owner and Trainer only. Owners use email + password; trainers use Employee ID + password. Clients do not have login access. Owners can add, approve, or delete trainer accounts from the dashboard.';
   }
-  if (/whatsapp|sms|notification|remind/.test(text)) {
-    return 'Expiry reminders can be delivered by WhatsApp, SMS, and email. The gym sends reminders before expiry and on the expiry day once provider credentials are configured.';
+  if (/whatsapp|sms|notification|remind|template/.test(text)) {
+    return 'Expiry reminders can be delivered by WhatsApp, SMS, and email. The gym sends reminders 5 days before expiry and on the expiry day. Approved WhatsApp template messages are used when configured.';
   }
   if (/hi|hello|hey|help|start/.test(text)) {
     return 'Hi! I am the 365 FITNESS AI assistant. Ask me about memberships, pricing, plan expiry, trainers, location, workouts, diet, or BMI tracking.';
@@ -344,7 +350,9 @@ async function chat(input = {}) {
     'The gym address is Marsandra, Yelahanka-Doddaballapura Main Road, near Arjun Hospital, Bengaluru.',
     'Only Owner and Trainer accounts can log in. Clients are managed by staff and do not have login access.',
     'AI Workout Planner, AI Diet Planner, and AI BMI Checker are available as the Workout plan, Diet plan, and BMI check buttons inside this chat.',
-    'Expiry reminders are sent 5 days before expiry and on expiry day via configured WhatsApp/SMS/email.',
+    'Staff dashboards include client progress photos and measurements, plus owner-side CSV exports and JSON backup.',
+    'Owners can add, approve, or delete trainer accounts. Trainers can only manage their assigned clients.',
+    'Expiry reminders are sent 5 days before expiry and on expiry day via configured WhatsApp/SMS/email, using approved WhatsApp templates when configured.',
     'Never invent personal client data, medical diagnoses, or payment records. For account-specific issues, tell the user to contact their trainer.',
     'If the question is outside fitness or gym management, briefly redirect to what you can help with.'
   ].join(' ');
