@@ -204,6 +204,7 @@
 
   async function load() {
     await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadNotificationStatus()]);
+    await Trainer.loadPackages();
     await Trainer.loadOwnerCustomers();
     const search = document.getElementById('ownerCustomerSearch');
     const filter = document.getElementById('ownerStatusFilter');

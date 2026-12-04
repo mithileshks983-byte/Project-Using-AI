@@ -52,6 +52,9 @@
   }
 
   async function openModal(customer) {
+    if (!packages.length) {
+      try { await loadPackages(); } catch { /* message shown on save */ }
+    }
     document.getElementById('customerFormMsg').className = 'msg';
     document.getElementById('customerFormMsg').textContent = '';
     const form = document.getElementById('customerForm');
@@ -351,5 +354,5 @@
 
   async function load() { await loadPackages(); await loadCustomers(); }
 
-  window.Trainer = { init, load, setRole: (r) => { currentRole = r; }, loadOwnerCustomers, openModal };
+  window.Trainer = { init, load, loadPackages, setRole: (r) => { currentRole = r; }, loadOwnerCustomers, openModal };
 })();

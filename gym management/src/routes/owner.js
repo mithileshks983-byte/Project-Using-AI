@@ -2,7 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
 const { requireAuth, requireRole } = require('../middleware/auth');
-const { asyncHandler } = require('../utils/helpers');
+const { asyncHandler, today } = require('../utils/helpers');
 const { runExpiryCheck } = require('../jobs/expiryJob');
 const {
   twilioConfig,
@@ -15,10 +15,6 @@ router.use(requireAuth, requireRole('owner'));
 
 function isTrue(value) {
   return String(value).toLowerCase() === 'true';
-}
-
-function today() {
-  return new Date().toISOString().slice(0, 10);
 }
 
 function csvCell(value) {
@@ -41,12 +37,13 @@ function downloadName(prefix, ext) {
 }
 
 router.get('/stats', asyncHandler(async (req, res) => {
+  const todayDate = today();
   const [[totals]] = await pool.query(`
     SELECT
       COALESCE(SUM(amount), 0) AS totalRevenue,
-      COALESCE(SUM(CASE WHEN YEAR(payment_date)=YEAR(CURDATE()) AND MONTH(payment_date)=MONTH(CURDATE()) THEN amount ELSE 0 END), 0) AS monthlyIncome
+      COALESCE(SUM(CASE WHEN YEAR(payment_date)=YEAR(?) AND MONTH(payment_date)=MONTH(?) THEN amount ELSE 0 END), 0) AS monthlyIncome
     FROM transactions
-  `);
+  `, [todayDate, todayDate]);
   const [[pending]] = await pool.query(`
     SELECT COUNT(*) AS pendingRenewals FROM customers WHERE status IN ('Expiring Soon', 'Expired')
   `);
@@ -106,13 +103,13 @@ router.post('/trainers', asyncHandler(async (req, res) => {
   const missing = [];
   if (!employeeId) missing.push('Employee ID');
   if (!name) missing.push('Name');
-  if (!email) missing.push('Email');
   if (!password) missing.push('Password');
   if (missing.length) return res.status(400).json({ error: 'Missing fields: ' + missing.join(', ') });
   if (String(password).length < 6) {
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
   }
 
+  const emailValue = email == null || String(email).trim() === '' ? null : String(email).toLowerCase().trim();
   const finalStatus = ['approved', 'pending', 'rejected'].includes(status) ? status : 'approved';
   const hash = await bcrypt.hash(String(password), 10);
 
@@ -124,7 +121,7 @@ router.post('/trainers', asyncHandler(async (req, res) => {
       [
         String(employeeId).trim(),
         String(name).trim(),
-        String(email).toLowerCase().trim(),
+        emailValue,
         phone ? String(phone).trim() : null,
         hash,
         finalStatus,
@@ -297,12 +294,13 @@ router.get('/notifications/status', asyncHandler(async (req, res) => {
   const twilio = twilioConfig();
   const meta = metaWhatsAppConfig();
   const tpl = whatsappTemplateConfig();
+  const todayDate = today();
   const [[counts]] = await pool.query(`
     SELECT
-      SUM(end_date = CURDATE()) AS expiresToday,
-      SUM(end_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 5 DAY)) AS reminderWindow
+      SUM(end_date = ?) AS expiresToday,
+      SUM(end_date BETWEEN ? AND DATE_ADD(?, INTERVAL 5 DAY)) AS reminderWindow
     FROM customers
-  `);
+  `, [todayDate, todayDate, todayDate]);
 
   const whatsappProvider = twilio.enabled && twilio.whatsappFrom
     ? 'Twilio'

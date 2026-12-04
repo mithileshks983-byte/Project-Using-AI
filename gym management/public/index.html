@@ -235,7 +235,7 @@
           <form id="addTrainerForm" class="form-grid hidden" style="margin-bottom:1rem;">
             <label>Employee ID <input name="employeeId" required class="input" placeholder="EMP002"></label>
             <label>Name <input name="name" required class="input"></label>
-            <label>Email <input name="email" type="email" required class="input"></label>
+            <label>Email (optional) <input name="email" type="email" class="input" placeholder="Optional"></label>
             <label>Phone <input name="phone" class="input"></label>
             <label>Password <input name="password" type="password" minlength="6" required class="input"></label>
             <label>Status <select name="status" class="input"><option value="approved">approved</option><option value="pending">pending</option></select></label>
@@ -308,18 +308,18 @@
       <form id="customerForm" class="form-grid">
         <input type="hidden" name="id">
         <label>Full Name <input name="fullName" required class="input"></label>
-        <label>Age <input name="age" type="number" min="1" required class="input"></label>
+        <label>Age (optional) <input name="age" type="number" min="1" max="120" class="input" placeholder="Optional"></label>
         <label>Gender
           <select name="gender" required class="input"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
         </label>
         <label>Phone <input name="phone" required class="input"></label>
-        <label>Email <input name="email" type="email" required class="input"></label>
+        <label>Email (optional) <input name="email" type="email" class="input" placeholder="Optional"></label>
         <label>Package <select name="packageId" id="customerPackage" required class="input"></select></label>
         <label id="trainerSelectWrap" style="display:none;">Assign Trainer <select name="trainerId" id="customerTrainer" class="input"></select></label>
         <label>Start Date <input name="startDate" type="date" required class="input"></label>
         <label>Amount Paid (₹) <input name="amountPaid" type="number" min="0" step="0.01" required class="input"></label>
         <div class="photo-block">
-          <div class="label">Client Photo</div>
+          <div class="label">Client Photo (optional)</div>
           <div id="webcamSection" class="webcam-section">
             <video id="webcamVideo" width="220" height="160" autoplay playsinline style="display:none;"></video>
             <canvas id="webcamCanvas" width="220" height="160" style="display:none;"></canvas>

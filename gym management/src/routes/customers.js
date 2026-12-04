@@ -4,7 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const pool = require('../config/db');
 const { requireAuth, requireStaff } = require('../middleware/auth');
-const { asyncHandler, addDays, computeStatus } = require('../utils/helpers');
+const { asyncHandler, addDays, computeStatus, today } = require('../utils/helpers');
 const { sendNotification, templates } = require('../services/notificationService');
 
 const router = express.Router();
@@ -92,20 +92,31 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
   const { fullName, age, gender, phone, email, packageId, startDate, amountPaid, trainerId } = req.body || {};
   const missing = [];
   if (!fullName) missing.push('Full Name');
-  if (!age) missing.push('Age');
   if (!gender) missing.push('Gender');
   if (!phone) missing.push('Phone');
-  if (!email) missing.push('Email');
   if (!packageId) missing.push('Package');
   if (!startDate) missing.push('Start Date');
   if (amountPaid == null || amountPaid === '') missing.push('Amount Paid');
-  if (missing.length) return res.status(400).json({ error: 'Missing fields: ' + missing.join(', ') });
+  if (missing.length) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(400).json({ error: 'Missing fields: ' + missing.join(', ') });
+  }
+
+  const ageValue = age == null || String(age).trim() === '' ? null : Number(age);
+  if (ageValue !== null && (!Number.isInteger(ageValue) || ageValue < 1 || ageValue > 120)) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(400).json({ error: 'Age must be a whole number between 1 and 120' });
+  }
+  const emailValue = email == null || String(email).trim() === '' ? null : String(email).toLowerCase().trim();
 
   const [[pkg]] = await pool.query(
     'SELECT id, name, duration_days FROM packages WHERE id = ? AND is_active = 1',
     [packageId]
   );
-  if (!pkg) return res.status(400).json({ error: 'Invalid package' });
+  if (!pkg) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(400).json({ error: 'Invalid package' });
+  }
 
   let assignedTrainerId;
   if (req.user.role === 'trainer') {
@@ -113,11 +124,13 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
   } else {
     assignedTrainerId = trainerId ? Number(trainerId) : await defaultTrainerId();
   }
-  if (!assignedTrainerId) return res.status(400).json({ error: 'An approved trainer is required' });
+  if (!assignedTrainerId) {
+    if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
+    return res.status(400).json({ error: 'Add and approve a trainer first, then assign the client to that trainer' });
+  }
 
   const endDate = addDays(startDate, pkg.duration_days);
-  const today = new Date().toISOString().slice(0, 10);
-  const status = computeStatus(endDate, today);
+  const status = computeStatus(endDate, today());
   const photoPath = req.file ? `/uploads/customers/${req.file.filename}` : null;
 
   const [result] = await pool.query(
@@ -128,10 +141,10 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
     [
       assignedTrainerId,
       fullName.trim(),
-      Number(age),
+      ageValue,
       gender,
       phone.trim(),
-      email.toLowerCase().trim(),
+      emailValue,
       photoPath,
       pkg.id,
       startDate,
@@ -155,7 +168,7 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
     startDate,
     endDate
   });
-  await sendNotification({ toEmail: email, toPhone: phone, ...msg });
+  await sendNotification({ toEmail: emailValue, toPhone: phone, ...msg });
 
   res.status(201).json({ message: 'Customer added', customerId: result.insertId });
 }));
@@ -174,13 +187,18 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
   const [[pkg]] = await pool.query('SELECT id, duration_days FROM packages WHERE id = ?', [pkgId]);
   if (!pkg) return res.status(400).json({ error: 'Invalid package' });
 
+  const ageValue = age == null || String(age).trim() === '' ? existing.age : Number(age);
+  if (ageValue !== null && (!Number.isInteger(ageValue) || ageValue < 1 || ageValue > 120)) {
+    return res.status(400).json({ error: 'Age must be a whole number between 1 and 120' });
+  }
+  const emailValue = email == null || String(email).trim() === '' ? existing.email : String(email).toLowerCase().trim();
+
   let newTrainerId = existing.trainer_id;
   if (req.user.role === 'owner' && trainerId) newTrainerId = Number(trainerId);
 
   const sDate = startDate || existing.start_date;
   const endDate = addDays(sDate, pkg.duration_days);
-  const today = new Date().toISOString().slice(0, 10);
-  const status = computeStatus(endDate, today);
+  const status = computeStatus(endDate, today());
   const photoPath = req.file ? `/uploads/customers/${req.file.filename}` : (existing.photo_path || null);
 
   await pool.query(
@@ -191,10 +209,10 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
     [
       newTrainerId,
       (fullName || existing.full_name).trim(),
-      Number(age || existing.age),
+      ageValue,
       gender || existing.gender,
       (phone || existing.phone).trim(),
-      (email || existing.email).toLowerCase().trim(),
+      emailValue,
       photoPath,
       pkg.id,
       sDate,
@@ -256,7 +274,7 @@ router.post('/:id/progress', uploadProgress.single('photo'), asyncHandler(async 
   }
 
   const body = req.body || {};
-  const entryDate = body.entryDate ? String(body.entryDate).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const entryDate = body.entryDate ? String(body.entryDate).slice(0, 10) : today();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(entryDate)) {
     if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
     return res.status(400).json({ error: 'entryDate must be YYYY-MM-DD' });

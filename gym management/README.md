@@ -317,12 +317,59 @@ This gives HTTPS automatically, which is required for webcam access.
 
 ### Render free tier + free MySQL
 
-Render can host the Node app for free, but the free web service sleeps after inactivity and needs an external MySQL database (for example Aiven or TiDB Cloud free tier).
+Render hosts the Node app for free. Render does not provide MySQL, so use a free MySQL-compatible database:
 
-1. Push the project to GitHub.
-2. Create a Render **Web Service** from the repo, root directory `gym management`.
-3. Build command: `npm install`; start command: `npm start`.
-4. Add environment variables (`JWT_SECRET`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, AI/WhatsApp keys).
-5. Run `schema.sql` and `npm run seed` once against the hosted MySQL, then deploy.
+- **Aiven for MySQL (free plan, 1 GB)** — recommended, full MySQL with TLS.
+- **TiDB Cloud Serverless (free)** — MySQL-compatible, but foreign-key behaviour can differ.
 
-For a gym that uses this every day, a paid always-on host or a small VPS is more reliable than the free Render tier.
+The app creates all tables and the default membership packages automatically on first boot. You do not need a shell or a MySQL client.
+
+#### 1. Create the free database
+
+1. Sign up at https://aiven.io (or https://tidbcloud.com).
+2. Create a free MySQL service in the region closest to you (Singapore/Mumbai).
+3. Copy the host, port, database name, user, and password.
+4. Enable TLS/SSL in the service settings. Aiven requires it.
+
+#### 2. Deploy with the Blueprint
+
+The repo contains `render.yaml`. On Render:
+
+1. Push this project to GitHub.
+2. In Render, choose **New → Blueprint** and connect the repo.
+3. Render reads `render.yaml` and asks for the database values. Enter:
+   - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
+   - `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD` — used once to create the first owner on an empty database. They do **not** change an existing password.
+4. Click **Apply**. `JWT_SECRET` and `CRON_SECRET` are generated automatically.
+5. Open the `https://<service>.onrender.com` URL and log in.
+
+If you prefer a manual Web Service instead of the Blueprint:
+
+- Root directory: `gym management`
+- Build command: `npm install`
+- Start command: `npm start`
+- Health check path: `/api/health`
+- Environment variables: `NODE_ENV=production`, `APP_TIMEZONE=Asia/Kolkata`, `DB_SSL=true`, the `DB_*` values, `JWT_SECRET`, and `CRON_SECRET`.
+
+#### 3. Keep the daily expiry check running
+
+The free Render instance sleeps after about 15 minutes of inactivity, so the in-process 00:00 cron may be skipped. Two safeguards are built in:
+
+- On the first API request after a wake-up, the app runs the check once for that day.
+- An external free scheduler can call the protected endpoint daily. For example, create a free job at https://cron-job.org:
+
+  ```
+  URL:    https://<service>.onrender.com/api/cron/expiry?key=<CRON_SECRET>
+  Schedule: 00:05 Asia/Kolkata, daily
+  ```
+
+The check is idempotent, so status updates and reminders are not duplicated.
+
+#### Free-tier limitations
+
+- The service sleeps; the first visit after idle can take 30–60 seconds.
+- Uploaded client/progress photos live on the instance's temporary disk and may disappear after a redeploy or restart. For permanent photo storage, add a paid Render disk or external storage such as Cloudinary.
+- Free MySQL plans have storage and connection limits. Check the provider's current limits.
+- For an always-on gym system, a small paid VPS or an Oracle Cloud Always Free VM is more reliable than a sleeping free instance.
+
+

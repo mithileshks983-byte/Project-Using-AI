@@ -1,0 +1,42 @@
+services:
+  - type: web
+    name: 365-fitness
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: "gym management"
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      # Hosted MySQL providers (Aiven, TiDB Cloud, etc.) use TLS.
+      # Set to false if your provider does not support SSL.
+      - key: DB_SSL
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      # Used only when the database has zero owners. Existing passwords are
+      # never changed. Enter the same login you want to use for the owner.
+      - key: SEED_OWNER_NAME
+        sync: false
+      - key: SEED_OWNER_EMAIL
+        sync: false
+      - key: SEED_OWNER_PASSWORD
+        sync: false

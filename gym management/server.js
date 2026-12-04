@@ -11,14 +11,23 @@ const customerRoutes = require('./src/routes/customers');
 const ownerRoutes = require('./src/routes/owner');
 const aiRoutes = require('./src/routes/ai');
 const ensureSchema = require('./src/config/ensureSchema');
-const { startExpiryJob, runExpiryCheck } = require('./src/jobs/expiryJob');
+const { startExpiryJob, runExpiryCheck, runDailyExpiryIfNeeded } = require('./src/jobs/expiryJob');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
+// Render (and similar hosts) put the app behind a reverse proxy.
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// On free hosts the process may sleep through 00:00. Catch up once per day on
+// the first API request after a wake-up. Database flags prevent duplicates.
+app.use('/api', (req, res, next) => {
+  runDailyExpiryIfNeeded();
+  next();
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/packages', packageRoutes);
@@ -27,6 +36,23 @@ app.use('/api/owner', ownerRoutes);
 app.use('/api/ai', aiRoutes);
 
 app.get('/api/health', (req, res) => res.json({ ok: true, name: '365 FITNESS', time: new Date().toISOString() }));
+
+// Optional external scheduler hook (for example cron-job.org) that can run the
+// expiry check even when a free Render instance is asleep.
+app.all('/api/cron/expiry', async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not configured' });
+  const provided = req.get('x-cron-key') || req.query.key || '';
+  if (provided !== secret) return res.status(401).json({ error: 'Unauthorized' });
+
+  try {
+    const result = await runExpiryCheck();
+    res.json({ ok: true, ...result });
+  } catch (err) {
+    console.error('[cron] Manual expiry check failed:', err.message);
+    res.status(500).json({ error: 'Expiry check failed' });
+  }
+});
 
 app.get('/api/public/stats', async (req, res) => {
   try {
@@ -60,7 +86,7 @@ async function start() {
   app.listen(PORT, () => {
     console.log(`365 FITNESS server running at http://localhost:${PORT}`);
     startExpiryJob();
-    runExpiryCheck().catch((err) => console.error('[startup] Expiry check skipped:', err.message));
+    runDailyExpiryIfNeeded();
   });
 }
 

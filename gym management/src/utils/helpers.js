@@ -2,6 +2,19 @@
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
 
+// The gym runs on IST. Hosted servers (Render) run in UTC, so use an explicit
+// timezone instead of the server clock when deciding "today".
+const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+
+function today() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: APP_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+}
+
 function toDateOnly(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return null;
@@ -31,4 +44,4 @@ function generateOtp() {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
-module.exports = { asyncHandler, toDateOnly, addDays, daysBetween, computeStatus, generateOtp };
+module.exports = { asyncHandler, today, toDateOnly, addDays, daysBetween, computeStatus, generateOtp };

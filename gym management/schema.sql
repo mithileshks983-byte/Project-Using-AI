@@ -29,7 +29,7 @@ CREATE TABLE trainers (
   id INT AUTO_INCREMENT PRIMARY KEY,
   employee_id VARCHAR(50) NOT NULL UNIQUE,
   name VARCHAR(100) NOT NULL,
-  email VARCHAR(150) NOT NULL UNIQUE,
+  email VARCHAR(150) NULL UNIQUE,
   phone VARCHAR(30),
   password_hash VARCHAR(255) NOT NULL,
   status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',

@@ -1,7 +1,15 @@
 ﻿const cron = require('node-cron');
 const pool = require('../config/db');
-const { computeStatus } = require('../utils/helpers');
+const { computeStatus, today } = require('../utils/helpers');
 const { sendNotification, templates, wasDelivered } = require('../services/notificationService');
+
+const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+
+// Render's free tier sleeps when idle, so the in-process cron can be missed.
+// These guards let the app catch up once per day on the first request after a
+// wake-up. Expiry flags in the database keep notifications from duplicating.
+let lastRunDate = null;
+let running = false;
 
 async function notifyCustomer(customer, payload) {
   try {
@@ -19,8 +27,8 @@ async function notifyCustomer(customer, payload) {
 }
 
 async function runExpiryCheck() {
-  const today = new Date().toISOString().slice(0, 10);
-  console.log(`[cron] Running membership expiry check for ${today}`);
+  const todayDate = today();
+  console.log(`[cron] Running membership expiry check for ${todayDate}`);
   const [customers] = await pool.query(
     `SELECT c.*, p.name AS packageName
      FROM customers c
@@ -32,14 +40,14 @@ async function runExpiryCheck() {
   const tpl = templates();
 
   for (const c of customers) {
-    const nextStatus = computeStatus(c.end_date, today);
+    const nextStatus = computeStatus(c.end_date, todayDate);
     if (nextStatus !== c.status) {
       await pool.query('UPDATE customers SET status = ? WHERE id = ?', [nextStatus, c.id]);
       updated++;
     }
 
     const daysLeft = Math.round(
-      (new Date(c.end_date + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / 86400000
+      (new Date(c.end_date + 'T00:00:00Z') - new Date(todayDate + 'T00:00:00Z')) / 86400000
     );
 
     // Reminder once during the 5 days before expiry. Sends on the first
@@ -55,7 +63,7 @@ async function runExpiryCheck() {
         })
       );
       if (delivered) {
-        await pool.query('UPDATE customers SET last_expiry_soon_notified_at = ? WHERE id = ?', [today, c.id]);
+        await pool.query('UPDATE customers SET last_expiry_soon_notified_at = ? WHERE id = ?', [todayDate, c.id]);
         notified++;
       }
     }
@@ -71,21 +79,40 @@ async function runExpiryCheck() {
         })
       );
       if (delivered) {
-        await pool.query('UPDATE customers SET last_expiry_notified_at = ? WHERE id = ?', [today, c.id]);
+        await pool.query('UPDATE customers SET last_expiry_notified_at = ? WHERE id = ?', [todayDate, c.id]);
         notified++;
       }
     }
   }
 
   console.log(`[cron] Expiry check complete. Status updates: ${updated}, Notifications: ${notified}`);
-  return { date: today, checked: customers.length, updated, notified };
+  return { date: todayDate, checked: customers.length, updated, notified };
+}
+
+// Runs at most once per day per running process. Safe to call from middleware.
+async function runDailyExpiryIfNeeded() {
+  const todayDate = today();
+  if (running || lastRunDate === todayDate) return null;
+  running = true;
+  try {
+    const result = await runExpiryCheck();
+    lastRunDate = todayDate;
+    return result;
+  } catch (err) {
+    console.error('[cron] Daily expiry check failed:', err.message);
+    return null;
+  } finally {
+    running = false;
+  }
 }
 
 function startExpiryJob() {
   cron.schedule('0 0 * * *', () => {
-    runExpiryCheck().catch((err) => console.error('[cron] Expiry job failed:', err));
-  });
-  console.log('[cron] Daily expiry job scheduled for 00:00');
+    runExpiryCheck()
+      .then(() => { lastRunDate = today(); })
+      .catch((err) => console.error('[cron] Expiry job failed:', err));
+  }, { timezone: APP_TIMEZONE });
+  console.log(`[cron] Daily expiry job scheduled for 00:00 ${APP_TIMEZONE}`);
 }
 
-module.exports = { startExpiryJob, runExpiryCheck };
+module.exports = { startExpiryJob, runExpiryCheck, runDailyExpiryIfNeeded };
