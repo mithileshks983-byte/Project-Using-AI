@@ -1,0 +1,22 @@
+name: Daily expiry job
+
+on:
+  schedule:
+    # 18:30 UTC = 00:00 Asia/Kolkata
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger expiry check
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          code=$(curl -sS --max-time 180 -o response.json -w "%{http_code}" \
+            "https://fitness365-0lbq.onrender.com/api/cron/expiry?key=${CRON_SECRET}")
+          cat response.json
+          echo
+          echo "HTTP ${code}"
+          test "${code}" = "200"
