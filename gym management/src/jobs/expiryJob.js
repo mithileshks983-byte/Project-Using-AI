@@ -9,7 +9,7 @@ const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Kolkata';
 // These guards let the app catch up once per day on the first request after a
 // wake-up. Expiry flags in the database keep notifications from duplicating.
 let lastRunDate = null;
-let running = false;
+let currentRun = null;
 
 async function notifyCustomer(customer, payload) {
   try {
@@ -89,21 +89,27 @@ async function runExpiryCheck() {
   return { date: todayDate, checked: customers.length, updated, notified };
 }
 
-// Runs at most once per day per running process. Safe to call from middleware.
+// Runs at most once per day per running process. Safe to call from middleware
+// and from the external cron endpoint; concurrent callers share one run.
 async function runDailyExpiryIfNeeded() {
   const todayDate = today();
-  if (running || lastRunDate === todayDate) return null;
-  running = true;
-  try {
-    const result = await runExpiryCheck();
-    lastRunDate = todayDate;
-    return result;
-  } catch (err) {
-    console.error('[cron] Daily expiry check failed:', err.message);
-    return null;
-  } finally {
-    running = false;
-  }
+  if (lastRunDate === todayDate) return null;
+  if (currentRun) return currentRun;
+
+  currentRun = (async () => {
+    try {
+      const result = await runExpiryCheck();
+      lastRunDate = todayDate;
+      return result;
+    } catch (err) {
+      console.error('[cron] Daily expiry check failed:', err.message);
+      return null;
+    } finally {
+      currentRun = null;
+    }
+  })();
+
+  return currentRun;
 }
 
 function startExpiryJob() {

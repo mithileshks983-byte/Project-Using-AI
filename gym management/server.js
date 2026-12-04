@@ -11,7 +11,7 @@ const customerRoutes = require('./src/routes/customers');
 const ownerRoutes = require('./src/routes/owner');
 const aiRoutes = require('./src/routes/ai');
 const ensureSchema = require('./src/config/ensureSchema');
-const { startExpiryJob, runExpiryCheck, runDailyExpiryIfNeeded } = require('./src/jobs/expiryJob');
+const { startExpiryJob, runDailyExpiryIfNeeded } = require('./src/jobs/expiryJob');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -46,7 +46,8 @@ app.all('/api/cron/expiry', async (req, res) => {
   if (provided !== secret) return res.status(401).json({ error: 'Unauthorized' });
 
   try {
-    const result = await runExpiryCheck();
+    const result = await runDailyExpiryIfNeeded();
+    if (!result) return res.json({ ok: true, skipped: true, message: 'Expiry check already ran today' });
     res.json({ ok: true, ...result });
   } catch (err) {
     console.error('[cron] Manual expiry check failed:', err.message);
