@@ -67,6 +67,7 @@ CREATE TABLE customers (
   status ENUM('Active', 'Expiring Soon', 'Expired') NOT NULL DEFAULT 'Active',
   last_expiry_soon_notified_at DATE NULL,
   last_expiry_notified_at DATE NULL,
+  last_expiry_expired_notified_at DATE NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_customers_trainer FOREIGN KEY (trainer_id) REFERENCES trainers(id) ON DELETE RESTRICT,

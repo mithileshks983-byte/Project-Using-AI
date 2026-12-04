@@ -68,11 +68,13 @@ function whatsappTemplateConfig() {
     meta: {
       expiry_soon: process.env.WHATSAPP_TEMPLATE_EXPIRY_SOON || genericMeta,
       expiry_today: process.env.WHATSAPP_TEMPLATE_EXPIRY_TODAY || genericMeta,
+      expiry_expired: process.env.WHATSAPP_TEMPLATE_EXPIRY_EXPIRED || genericMeta,
       payment_recorded: process.env.WHATSAPP_TEMPLATE_PAYMENT || genericMeta
     },
     twilio: {
       expiry_soon: process.env.TWILIO_CONTENT_SID_EXPIRY_SOON || genericTwilio,
       expiry_today: process.env.TWILIO_CONTENT_SID_EXPIRY_TODAY || genericTwilio,
+      expiry_expired: process.env.TWILIO_CONTENT_SID_EXPIRY_EXPIRED || genericTwilio,
       payment_recorded: process.env.TWILIO_CONTENT_SID_PAYMENT || genericTwilio
     }
   };
@@ -356,6 +358,19 @@ function templates() {
       text: `Hi ${c.fullName}, your ${c.packageName} membership expires today (${c.endDate}). Renew now to keep your access active. - 365 FITNESS`,
       whatsappTemplate: {
         key: 'expiry_today',
+        order: ['fullName', 'packageName', 'endDate'],
+        variables: {
+          fullName: c.fullName,
+          packageName: c.packageName,
+          endDate: c.endDate
+        }
+      }
+    }),
+    expiryExpired: (c) => ({
+      subject: 'Your 365 FITNESS membership has expired',
+      text: `Hi ${c.fullName}, your ${c.packageName} membership expired on ${c.endDate}. Renew now to keep your access active. - 365 FITNESS`,
+      whatsappTemplate: {
+        key: 'expiry_expired',
         order: ['fullName', 'packageName', 'endDate'],
         variables: {
           fullName: c.fullName,

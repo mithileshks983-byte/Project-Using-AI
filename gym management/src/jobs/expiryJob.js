@@ -83,6 +83,24 @@ async function runExpiryCheck() {
         notified++;
       }
     }
+
+    // One follow-up reminder after expiry (within 30 days), so members who
+    // missed the expiry-day message still get nudged to renew.
+    if (daysLeft <= -1 && daysLeft >= -30 && !c.last_expiry_expired_notified_at) {
+      const delivered = await notifyCustomer(
+        c,
+        tpl.expiryExpired({
+          fullName: c.full_name,
+          packageName: c.packageName,
+          endDate: c.end_date,
+          daysSinceExpiry: Math.abs(daysLeft)
+        })
+      );
+      if (delivered) {
+        await pool.query('UPDATE customers SET last_expiry_expired_notified_at = ? WHERE id = ?', [todayDate, c.id]);
+        notified++;
+      }
+    }
   }
 
   console.log(`[cron] Expiry check complete. Status updates: ${updated}, Notifications: ${notified}`);
