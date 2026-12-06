@@ -5,7 +5,6 @@ const fs = require('fs');
 const pool = require('../config/db');
 const { requireAuth, requireStaff } = require('../middleware/auth');
 const { asyncHandler, addDays, computeStatus, today } = require('../utils/helpers');
-const { sendNotification, templates } = require('../services/notificationService');
 
 const router = express.Router();
 router.use(requireAuth, requireStaff);
@@ -161,15 +160,6 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
     [result.insertId, assignedTrainerId, pkg.id, Number(amountPaid), 'Initial membership payment']
   );
 
-  const msg = templates().paymentRecorded({
-    fullName,
-    packageName: pkg.name,
-    amount: amountPaid,
-    startDate,
-    endDate
-  });
-  await sendNotification({ toEmail: emailValue, toPhone: phone, ...msg });
-
   res.status(201).json({ message: 'Customer added', customerId: result.insertId });
 }));
 
@@ -222,16 +212,6 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
       id
     ]
   );
-
-  // A renewal (new package or start date) should allow fresh expiry reminders.
-  if (String(sDate) !== String(existing.start_date) || Number(pkg.id) !== Number(existing.package_id)) {
-    await pool.query(
-      `UPDATE customers
-       SET last_expiry_soon_notified_at = NULL, last_expiry_notified_at = NULL
-       WHERE id = ?`,
-      [id]
-    );
-  }
 
   res.json({ message: 'Customer updated' });
 }));

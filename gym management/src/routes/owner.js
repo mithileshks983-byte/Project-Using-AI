@@ -3,19 +3,9 @@ const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { asyncHandler, today } = require('../utils/helpers');
-const { runExpiryCheck } = require('../jobs/expiryJob');
-const {
-  twilioConfig,
-  metaWhatsAppConfig,
-  whatsappTemplateConfig
-} = require('../services/notificationService');
 
 const router = express.Router();
 router.use(requireAuth, requireRole('owner'));
-
-function isTrue(value) {
-  return String(value).toLowerCase() === 'true';
-}
 
 function csvCell(value) {
   let text = value == null ? '' : String(value);
@@ -162,6 +152,54 @@ router.delete('/trainers/:id', asyncHandler(async (req, res) => {
   res.json({ message: 'Trainer deleted' });
 }));
 
+// Owner accounts (partnership). Any owner can add another owner account.
+router.get('/owners', asyncHandler(async (req, res) => {
+  const [rows] = await pool.query(
+    'SELECT id, name, email, created_at FROM owners ORDER BY created_at ASC, id ASC'
+  );
+  res.json({ owners: rows, currentOwnerId: req.user.id });
+}));
+
+router.post('/owners', asyncHandler(async (req, res) => {
+  const { name, email, password } = req.body || {};
+  const missing = [];
+  if (!name || !String(name).trim()) missing.push('Name');
+  if (!email || !String(email).trim()) missing.push('Email');
+  if (!password) missing.push('Password');
+  if (missing.length) return res.status(400).json({ error: 'Missing fields: ' + missing.join(', ') });
+  if (String(password).length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
+
+  const hash = await bcrypt.hash(String(password), 10);
+  try {
+    const [result] = await pool.query(
+      'INSERT INTO owners (name, email, password_hash) VALUES (?, ?, ?)',
+      [String(name).trim(), String(email).toLowerCase().trim(), hash]
+    );
+    res.status(201).json({ message: 'Owner added', ownerId: result.insertId });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'An owner with this email already exists' });
+    }
+    throw err;
+  }
+}));
+
+router.delete('/owners/:id', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (id === Number(req.user.id)) {
+    return res.status(400).json({ error: 'You cannot remove your own owner account' });
+  }
+  const [[count]] = await pool.query('SELECT COUNT(*) AS total FROM owners');
+  if (Number(count.total) <= 1) {
+    return res.status(400).json({ error: 'At least one owner account is required' });
+  }
+  const [result] = await pool.query('DELETE FROM owners WHERE id = ?', [id]);
+  if (!result.affectedRows) return res.status(404).json({ error: 'Owner not found' });
+  res.json({ message: 'Owner removed' });
+}));
+
 // Owner: manage all customers across trainers
 router.get('/customers', asyncHandler(async (req, res) => {
   const { q, status, trainerId } = req.query;
@@ -288,66 +326,10 @@ router.get('/backup', asyncHandler(async (req, res) => {
   res.send(JSON.stringify(payload, null, 2));
 }));
 
-// ---------- Expiry reminder operations ----------
+// ---------- Expiry status operations ----------
 
-router.get('/notifications/status', asyncHandler(async (req, res) => {
-  const twilio = twilioConfig();
-  const meta = metaWhatsAppConfig();
-  const tpl = whatsappTemplateConfig();
-  const todayDate = today();
-  const [[counts]] = await pool.query(`
-    SELECT
-      SUM(end_date = ?) AS expiresToday,
-      SUM(end_date BETWEEN ? AND DATE_ADD(?, INTERVAL 5 DAY)) AS reminderWindow
-    FROM customers
-  `, [todayDate, todayDate, todayDate]);
-
-  const whatsappProvider = twilio.enabled && twilio.whatsappFrom
-    ? 'Twilio'
-    : meta.enabled
-      ? 'Meta WhatsApp Cloud API'
-      : process.env.WHATSAPP_WEBHOOK_URL
-        ? 'Webhook'
-        : 'Dry run (not configured)';
-  const smsProvider = twilio.enabled && twilio.smsFrom
-    ? 'Twilio'
-    : process.env.SMS_WEBHOOK_URL
-      ? 'Webhook'
-      : 'Dry run (not configured)';
-
-  res.json({
-    channels: {
-      whatsapp: { enabled: isTrue(process.env.ENABLE_WHATSAPP_NOTIFICATIONS), provider: whatsappProvider },
-      sms: { enabled: isTrue(process.env.ENABLE_SMS_NOTIFICATIONS), provider: smsProvider },
-      email: { enabled: isTrue(process.env.ENABLE_EMAIL_NOTIFICATIONS), provider: 'SMTP' }
-    },
-    templates: {
-      expirySoon: {
-        key: 'expiry_soon',
-        metaName: tpl.meta.expiry_soon || null,
-        twilioContentSid: Boolean(tpl.twilio.expiry_soon),
-        language: tpl.language
-      },
-      expiryToday: {
-        key: 'expiry_today',
-        metaName: tpl.meta.expiry_today || null,
-        twilioContentSid: Boolean(tpl.twilio.expiry_today),
-        language: tpl.language
-      },
-      paymentRecorded: {
-        key: 'payment_recorded',
-        metaName: tpl.meta.payment_recorded || null,
-        twilioContentSid: Boolean(tpl.twilio.payment_recorded),
-        language: tpl.language
-      }
-    },
-    schedule: 'Daily at 00:00',
-    reminderWindow: Number(counts.reminderWindow || 0),
-    expiresToday: Number(counts.expiresToday || 0)
-  });
-}));
-
-router.post('/notifications/run-expiry', asyncHandler(async (req, res) => {
+router.post('/expiry/run', asyncHandler(async (req, res) => {
+  const { runExpiryCheck } = require('../jobs/expiryJob');
   const result = await runExpiryCheck();
   res.json({ message: 'Expiry check complete', ...result });
 }));

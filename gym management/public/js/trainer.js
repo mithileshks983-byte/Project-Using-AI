@@ -1,6 +1,7 @@
 (function () {
   let packages = [];
   let customers = [];
+  let ownerCustomers = [];
   let capturedPhotoBlob = null;
   let currentRole = 'trainer';
 
@@ -44,6 +45,7 @@
         <td>${esc(String(c.start_date).slice(0,10))}</td><td>${esc(String(c.end_date).slice(0,10))}</td><td>${money(c.amount_paid)}</td>
         <td>${badge(c.status)}</td>
         <td><div class="actions">
+          <button class="btn btn-primary btn-sm" data-view="${c.id}">View</button>
           <button class="btn btn-ghost btn-sm" data-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
           <button class="btn btn-ghost btn-sm" data-edit="${c.id}">Edit</button>
           <button class="btn btn-ghost btn-sm" data-del="${c.id}" style="color:#ff9aa2;">Delete</button>
@@ -134,9 +136,15 @@
   }
 
   async function onTableClick(e) {
+    const view = e.target.closest('[data-view]');
     const edit = e.target.closest('[data-edit]');
     const del = e.target.closest('[data-del]');
     const progress = e.target.closest('[data-progress]');
+    if (view) {
+      const c = customers.find(x => String(x.id) === view.dataset.view);
+      if (c) openDetails(c);
+      return;
+    }
     if (progress) {
       openProgress(progress.dataset.progress, progress.dataset.name);
       return;
@@ -151,6 +159,59 @@
       try { await API.del('/api/customers/' + id); window.UI.toast('Customer deleted'); await loadCustomers(); }
       catch (err) { window.UI.toast(err.message, true); }
     }
+  }
+
+  function daysLeftLabel(endDate) {
+    const end = new Date(String(endDate).slice(0, 10) + 'T00:00:00');
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.round((end - startOfToday) / 86400000);
+    if (diff > 0) return `${diff} day${diff === 1 ? '' : 's'} left`;
+    if (diff === 0) return 'Expires today';
+    return `Expired ${Math.abs(diff)} day${Math.abs(diff) === 1 ? '' : 's'} ago`;
+  }
+
+  function detailItem(label, valueHtml) {
+    return `<div><span class="details-label">${esc(label)}</span><span class="details-value">${valueHtml}</span></div>`;
+  }
+
+  function openDetails(c) {
+    if (!c) return;
+    const body = document.getElementById('customerDetailsBody');
+    document.getElementById('customerDetailsTitle').textContent = c.full_name || 'Client Details';
+    const phone = c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : '-';
+    const email = c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '-';
+    const trainer = c.trainer_name || (currentRole === 'trainer' ? 'You' : '-');
+    const photo = c.photo_path
+      ? `<img class="details-photo" src="${esc(c.photo_path)}" alt="Client photo">`
+      : '<div class="details-photo-empty">No photo</div>';
+    body.innerHTML = `
+      <div class="details-top">
+        ${photo}
+        <div>
+          <div class="details-value" style="font-size:1.2rem;font-weight:600;margin-bottom:.4rem;">${esc(c.full_name)}</div>
+          <div>${badge(c.status)}</div>
+          <p class="muted" style="margin-top:.55rem;font-size:.85rem;">${esc(daysLeftLabel(c.end_date))}</p>
+        </div>
+      </div>
+      <div class="details-grid">
+        ${detailItem('Phone', phone)}
+        ${detailItem('Email', email)}
+        ${detailItem('Age', c.age ? esc(String(c.age)) : '-')}
+        ${detailItem('Gender', c.gender ? esc(c.gender) : '-')}
+        ${detailItem('Package', c.package_name ? esc(c.package_name) : '-')}
+        ${detailItem('Trainer', esc(trainer))}
+        ${detailItem('Start Date', esc(String(c.start_date).slice(0, 10)))}
+        ${detailItem('End Date', esc(String(c.end_date).slice(0, 10)))}
+        ${detailItem('Amount Paid', money(c.amount_paid))}
+        ${detailItem('Status', esc(c.status))}
+      </div>`;
+    document.getElementById('customerDetailsModal').classList.remove('hidden');
+  }
+
+  function closeDetails() {
+    document.getElementById('customerDetailsModal').classList.add('hidden');
+    document.getElementById('customerDetailsBody').innerHTML = '';
   }
 
   // Webcam
@@ -280,6 +341,7 @@
     if (status) params.set('status', status);
     const data = await API.get('/api/owner/customers?' + params.toString());
     const rows = data.customers || [];
+    ownerCustomers = rows;
     const tbody = document.getElementById('ownerCustomerTableBody');
     if (!rows.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#9aa7b7;padding:2rem;">No clients found.</td></tr>'; return; }
     tbody.innerHTML = rows.map(c => `
@@ -288,6 +350,7 @@
         <td>${esc(c.full_name)}</td><td>${esc(c.trainer_name || '-')}</td><td>${esc(c.phone)}</td><td>${esc(c.package_name)}</td>
         <td>${esc(String(c.end_date).slice(0,10))}</td><td>${badge(c.status)}</td>
         <td><div class="actions">
+          <button class="btn btn-primary btn-sm" data-owner-view="${c.id}">View</button>
           <button class="btn btn-ghost btn-sm" data-owner-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
           <button class="btn btn-ghost btn-sm" data-owner-edit="${c.id}">Edit</button>
           <button class="btn btn-ghost btn-sm" data-owner-del="${c.id}" style="color:#ff9aa2;">Delete</button>
@@ -304,9 +367,15 @@
     document.getElementById('customerForm').addEventListener('submit', saveCustomer);
     document.getElementById('customerTableBody').addEventListener('click', onTableClick);
     document.getElementById('ownerCustomerTableBody').addEventListener('click', async (e) => {
+      const view = e.target.closest('[data-owner-view]');
       const del = e.target.closest('[data-owner-del]');
       const edit = e.target.closest('[data-owner-edit]');
       const progress = e.target.closest('[data-owner-progress]');
+      if (view) {
+        const c = ownerCustomers.find(x => String(x.id) === view.dataset.ownerView);
+        if (c) openDetails(c);
+        return;
+      }
       if (progress) {
         openProgress(progress.dataset.ownerProgress, progress.dataset.name);
         return;
@@ -331,6 +400,8 @@
     document.getElementById('capturePhoto').addEventListener('click', capturePhoto);
     document.getElementById('closeProgressModal').addEventListener('click', closeProgress);
     document.getElementById('cancelProgressBtn').addEventListener('click', closeProgress);
+    document.getElementById('closeCustomerDetails').addEventListener('click', closeDetails);
+    document.getElementById('closeCustomerDetailsBtn').addEventListener('click', closeDetails);
     document.getElementById('progressForm').addEventListener('submit', saveProgress);
     document.getElementById('progressList').addEventListener('click', async (e) => {
       const btn = e.target.closest('[data-progress-del]');

@@ -359,14 +359,23 @@ select option:checked {
 .progress-photo-link { display: inline-block; margin-top: .35rem; }
 .progress-photo { width: min(220px, 100%); max-height: 220px; object-fit: cover; border-radius: 12px; border: 1px solid var(--line); }
 
-.notify-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
-.notify-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .5rem; }
-.notify-row { display: grid; grid-template-columns: 1fr auto; gap: .3rem .5rem; align-items: center; padding: .35rem 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: .82rem; }
-.notify-row em { grid-column: 1 / -1; font-style: normal; font-size: .72rem; color: var(--muted); }
-.notify-meta { margin-top: .75rem; color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.details-body { display: grid; gap: 1rem; }
+.details-top { display: grid; grid-template-columns: 120px 1fr; gap: 1rem; align-items: start; }
+.details-photo { width: 120px; height: 120px; object-fit: cover; border-radius: 14px; border: 1px solid var(--line); }
+.details-photo-empty { width: 120px; height: 120px; border-radius: 14px; border: 1px dashed var(--line); display: grid; place-items: center; color: var(--muted); font-size: .75rem; text-align: center; }
+.details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem 1.25rem; }
+.details-grid > div { min-width: 0; }
+.details-label { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: .2rem; }
+.details-value { font-size: .92rem; color: var(--text); overflow-wrap: anywhere; }
+.details-value a { color: var(--lime); }
+@media (max-width: 720px) {
+  .details-top { grid-template-columns: 1fr; }
+  .details-grid { grid-template-columns: 1fr; }
+  .details-photo, .details-photo-empty { width: 100%; max-width: 220px; }
+}
+
 .export-note { font-size: .85rem; line-height: 1.5; margin-bottom: .75rem; }
 .export-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (max-width: 720px) {
-  .notify-grid { grid-template-columns: 1fr; }
   .progress-photo { width: 100%; }
 }

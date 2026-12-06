@@ -74,41 +74,31 @@
       </tr>`).join('');
   }
 
-  async function loadNotificationStatus() {
-    const el = document.getElementById('notifyStatus');
-    if (!el) return;
+  async function loadOwners() {
+    const tbody = document.getElementById('ownerOwnerTableBody');
+    if (!tbody) return;
     try {
-      const d = await API.get('/api/owner/notifications/status');
-      const channelRow = (name, channel) => `
-        <div class="notify-row">
-          <span>${esc(name)}</span>
-          <span class="badge ${channel.enabled ? 'badge-active' : 'badge-expired'}">${channel.enabled ? 'Enabled' : 'Off'}</span>
-          <em>${esc(channel.provider)}</em>
-        </div>`;
-      const templateRow = (name, tpl) => `
-        <div class="notify-row">
-          <span>${esc(name)}</span>
-          <span class="badge ${(tpl.metaName || tpl.twilioContentSid) ? 'badge-active' : 'badge-soon'}">${(tpl.metaName || tpl.twilioContentSid) ? 'Template' : 'Plain text'}</span>
-          <em>${esc(tpl.metaName || (tpl.twilioContentSid ? 'Twilio Content SID' : 'not configured'))}</em>
-        </div>`;
-      el.innerHTML = `
-        <div class="notify-grid">
-          <div>
-            <p class="notify-title">Channels</p>
-            ${channelRow('WhatsApp', d.channels.whatsapp)}
-            ${channelRow('SMS', d.channels.sms)}
-            ${channelRow('Email', d.channels.email)}
-          </div>
-          <div>
-            <p class="notify-title">WhatsApp templates</p>
-            ${templateRow('Expiry soon', d.templates.expirySoon)}
-            ${templateRow('Expiry today', d.templates.expiryToday)}
-            ${templateRow('Payment receipt', d.templates.paymentRecorded)}
-          </div>
-        </div>
-        <p class="notify-meta">Schedule: ${esc(d.schedule)} &middot; ${Number(d.reminderWindow || 0)} in the 5-day reminder window &middot; ${Number(d.expiresToday || 0)} expiring today.</p>`;
+      const data = await API.get('/api/owner/owners');
+      const rows = data.owners || [];
+      const me = API.getUser();
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#9aa7b7;padding:2rem;">No owner accounts found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(o => {
+        const isMe = me && (Number(o.id) === Number(me.id) || String(o.email).toLowerCase() === String(me.email).toLowerCase());
+        return `
+          <tr>
+            <td>${esc(o.name)}${isMe ? ' <span class="badge badge-active">You</span>' : ''}</td>
+            <td>${esc(o.email)}</td>
+            <td>${esc(String(o.created_at).slice(0,10))}</td>
+            <td>${isMe
+              ? '<span class="muted" style="font-size:.8rem;">Current account</span>'
+              : `<button class="btn btn-ghost btn-sm" data-owner-remove="${o.id}" data-name="${esc(o.name)}" style="color:#ff9aa2;">Remove</button>`}</td>
+          </tr>`;
+      }).join('');
     } catch (err) {
-      el.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#ff9aa2;padding:2rem;">${esc(err.message)}</td></tr>`;
     }
   }
 
@@ -140,22 +130,6 @@
     }
   }
 
-  async function runExpiryNow() {
-    const btn = document.getElementById('runExpiryBtn');
-    if (!confirm('Run the expiry check now? This can send WhatsApp, SMS, and email reminders.')) return;
-    if (btn) btn.disabled = true;
-    setExportMsg('notifyMsg', 'Running expiry check...', 'success');
-    try {
-      const d = await API.post('/api/owner/notifications/run-expiry', {});
-      setExportMsg('notifyMsg', `Checked ${d.checked} clients. ${d.updated} status update(s), ${d.notified} reminder(s) sent.`, 'success');
-      await loadNotificationStatus();
-    } catch (err) {
-      setExportMsg('notifyMsg', err.message, 'error');
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
   function init() {
     document.getElementById('txFilterBtn').addEventListener('click', loadTransactions);
     document.getElementById('ownerTrainerTableBody').addEventListener('click', async (e) => {
@@ -182,8 +156,6 @@
     });
     const backupBtn = document.querySelector('[data-backup]');
     if (backupBtn) backupBtn.addEventListener('click', handleBackup);
-    const runExpiryBtn = document.getElementById('runExpiryBtn');
-    if (runExpiryBtn) runExpiryBtn.addEventListener('click', runExpiryNow);
     const addBtn = document.getElementById('addTrainerBtn');
     const form = document.getElementById('addTrainerForm');
     const cancel = document.getElementById('cancelAddTrainer');
@@ -200,10 +172,42 @@
         await loadTrainers();
       } catch (err) { msg.className='msg error'; msg.textContent=err.message; }
     });
+
+    const addOwnerBtn = document.getElementById('addOwnerBtn');
+    const ownerForm = document.getElementById('addOwnerForm');
+    const cancelOwner = document.getElementById('cancelAddOwner');
+    if (addOwnerBtn && ownerForm) addOwnerBtn.addEventListener('click', () => {
+      ownerForm.classList.toggle('hidden');
+      const m = document.getElementById('addOwnerMsg');
+      m.className = 'msg'; m.textContent = '';
+    });
+    if (cancelOwner && ownerForm) cancelOwner.addEventListener('click', () => { ownerForm.classList.add('hidden'); ownerForm.reset(); });
+    if (ownerForm) ownerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(ownerForm);
+      const msg = document.getElementById('addOwnerMsg');
+      try {
+        await API.post('/api/owner/owners', Object.fromEntries(fd.entries()));
+        msg.className = 'msg success'; msg.textContent = 'Owner added. They can log in with that email and password.';
+        ownerForm.reset(); ownerForm.classList.add('hidden');
+        await loadOwners();
+      } catch (err) { msg.className = 'msg error'; msg.textContent = err.message; }
+    });
+    const ownerTable = document.getElementById('ownerOwnerTableBody');
+    if (ownerTable) ownerTable.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-owner-remove]');
+      if (!btn) return;
+      if (!confirm(`Remove owner ${btn.dataset.name}? They will no longer be able to log in.`)) return;
+      try {
+        await API.del('/api/owner/owners/' + btn.dataset.ownerRemove);
+        window.UI.toast('Owner removed');
+        await loadOwners();
+      } catch (err) { window.UI.toast(err.message, true); }
+    });
   }
 
   async function load() {
-    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadNotificationStatus()]);
+    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadOwners()]);
     await Trainer.loadPackages();
     await Trainer.loadOwnerCustomers();
     const search = document.getElementById('ownerCustomerSearch');

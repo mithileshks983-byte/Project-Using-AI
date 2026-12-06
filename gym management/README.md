@@ -17,6 +17,7 @@ Only two login roles exist:
 
 - 365 FITNESS branding with a dark, responsive neon UI.
 - Owner dashboard: revenue, monthly income, pending renewals, active members, all-client management, transaction filters.
+- Click **View** on any client (including the Expiring and Expired filters) for a read-only detail card with contact, package, dates, payment, and progress access.
 - Owner can add, approve/reject, and delete trainer accounts.
 - Trainer dashboard: assigned clients, add/edit/delete, search, status badges, photo thumbnails.
 - Client photo upload via multer + live webcam capture fallback.
@@ -24,9 +25,8 @@ Only two login roles exist:
 - **Data export and backup**: CSV downloads for clients, transactions, trainers, progress, and packages, plus a full JSON backup.
 - AI Workout Planner, AI Diet Planner, and AI BMI Checker built into the chat widget.
 - **365 FITNESS AI help chat** available on every page from the bottom-right button. It uses Gemini or OpenAI when a key is configured, with a built-in local gym assistant as fallback.
-- **WhatsApp and SMS expiry reminders** sent exactly 5 days before expiry and again on expiry day (plus email when SMTP is configured).
-- **WhatsApp template messages** for renewal reminders and payment receipts (Meta Cloud API or Twilio Content API).
-- Daily cron at 00:00 to update statuses and dispatch reminders, with an owner-side "Run check now" button.
+- Daily cron at 00:00 to update membership statuses automatically.
+- Multiple owner accounts for partnerships: any owner can add or remove other owners from the dashboard.
 - JWT authentication with Owner/Trainer role enforcement.
 - Password reset codes for Owner/Trainer only.
 
@@ -104,7 +104,7 @@ DB_PASSWORD=your_mysql_password
 DB_NAME=gym_management
 ```
 
-Optional: `AI_API_KEY`, SMTP settings, SMS/WhatsApp credentials.
+Optional: `AI_API_KEY`, and SMTP settings if you want password-reset codes emailed.
 
 ### Setting up the real AI chat (Gemini or ChatGPT)
 
@@ -128,72 +128,20 @@ Get keys from:
 - Gemini: https://aistudio.google.com/app/apikey
 - OpenAI: https://platform.openai.com/api-keys
 
-### Setting up WhatsApp / SMS expiry reminders
+### Password reset delivery
 
-Reminders are sent **5 days before expiry** and **on expiry day**. Enable the channels and configure one provider:
-
-```env
-ENABLE_WHATSAPP_NOTIFICATIONS=true
-ENABLE_SMS_NOTIFICATIONS=true
-ENABLE_EMAIL_NOTIFICATIONS=true
-NOTIFY_CHANNELS=whatsapp,sms,email
-DEFAULT_COUNTRY_CODE=91
-```
-
-**Twilio** (WhatsApp and/or SMS):
+Automated expiry reminders and payment-receipt messages have been removed. The only outbound messages the app sends are password-reset codes requested from the login screen. Configure SMTP if you want those delivered by email:
 
 ```env
-TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxx
-TWILIO_AUTH_TOKEN=xxxxxxxxxxxxxxxx
-TWILIO_SMS_FROM=+14155550100
-TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_app_password
+MAIL_FROM=your_email@gmail.com
 ```
 
-**Meta WhatsApp Cloud API** (WhatsApp only):
-
-```env
-WHATSAPP_PHONE_NUMBER_ID=123456789012345
-WHATSAPP_ACCESS_TOKEN=EAAG...
-WHATSAPP_API_VERSION=v23.0
-```
-
-**Custom gateway** (MSG91, Gupshup, Interakt, etc.):
-
-```env
-SMS_WEBHOOK_URL=https://your-gateway/sms
-WHATSAPP_WEBHOOK_URL=https://your-gateway/whatsapp
-```
-
-Webhooks receive `{ "channel": "sms", "to": "+9199...", "text": "..." }`.
-Without credentials, messages are logged to the server console as a dry run instead of being sent.
-
-### WhatsApp template messages for renewals
-
-WhatsApp does not allow free-form business-initiated messages outside the 24-hour customer window, so renewal reminders must use an approved template. Create the template in **Meta WhatsApp Manager** (or a Twilio Content template) and add its name/SID to `.env`:
-
-```env
-WHATSAPP_TEMPLATE_LANG=en
-
-# Meta Cloud API template names
-WHATSAPP_TEMPLATE_EXPIRY_SOON=membership_expiry_soon
-WHATSAPP_TEMPLATE_EXPIRY_TODAY=membership_expiry_today
-WHATSAPP_TEMPLATE_PAYMENT=payment_received
-
-# Twilio Content API template SIDs (if using Twilio)
-TWILIO_CONTENT_SID_EXPIRY_SOON=HXxxxxxxxxxxxxxxxx
-TWILIO_CONTENT_SID_EXPIRY_TODAY=HXxxxxxxxxxxxxxxxx
-TWILIO_CONTENT_SID_PAYMENT=HXxxxxxxxxxxxxxxxx
-```
-
-Supported body variables, in order:
-
-| Template | Variables |
-|---|---|
-| `expiry_soon` | `{{1}}` full name, `{{2}}` package, `{{3}}` end date, `{{4}}` days left |
-| `expiry_today` | `{{1}}` full name, `{{2}}` package, `{{3}}` end date |
-| `payment_recorded` | `{{1}}` full name, `{{2}}` package, `{{3}}` amount, `{{4}}` start date, `{{5}}` end date |
-
-If a template is not configured, the app falls back to plain text. If no provider is configured, messages are logged to the console as a dry run. The Owner dashboard shows which channels and templates are active and has a **Run check now** button.
+Without SMTP credentials, reset codes are written to the server console (useful for local testing).
 
 ### 4. Create database and tables
 
@@ -286,11 +234,12 @@ Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
 - `GET/POST /api/owner/trainers`
 - `PATCH /api/owner/trainers/:id/status`
 - `DELETE /api/owner/trainers/:id` (blocked when clients or transactions are linked)
+- `GET/POST /api/owner/owners` (list or add partner owner accounts)
+- `DELETE /api/owner/owners/:id` (cannot remove yourself or the last owner)
 - `GET /api/owner/customers`
 - `GET /api/owner/export/:type` (`clients`, `transactions`, `trainers`, `progress`, `packages`)
 - `GET /api/owner/backup` (full JSON backup)
-- `GET /api/owner/notifications/status`
-- `POST /api/owner/notifications/run-expiry`
+- `POST /api/owner/expiry/run` (refresh statuses now; no messages are sent)
 - `GET /api/packages`
 - `POST /api/ai/workout-plan` (public, rate-limited, used by chat)
 - `POST /api/ai/diet-plan` (public, rate-limited, used by chat)
@@ -363,7 +312,7 @@ The free Render instance sleeps after about 15 minutes of inactivity, so the in-
   Schedule: 00:05 Asia/Kolkata, daily
   ```
 
-The check is idempotent, so status updates and reminders are not duplicated.
+The check is idempotent, so status updates are not duplicated.
 
 #### Free-tier limitations
 

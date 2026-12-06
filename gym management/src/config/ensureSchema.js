@@ -53,9 +53,6 @@ const TABLES = [
     end_date DATE NOT NULL,
     amount_paid DECIMAL(10,2) NOT NULL,
     status ENUM('Active', 'Expiring Soon', 'Expired') NOT NULL DEFAULT 'Active',
-    last_expiry_soon_notified_at DATE NULL,
-    last_expiry_notified_at DATE NULL,
-    last_expiry_expired_notified_at DATE NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_customers_trainer FOREIGN KEY (trainer_id) REFERENCES trainers(id) ON DELETE RESTRICT,
@@ -160,13 +157,6 @@ async function columnExists(table, column) {
   return Number(row.total) > 0;
 }
 
-async function ensureReminderColumns() {
-  // Added for the one-time "membership has expired" reminder.
-  if (!(await columnExists('customers', 'last_expiry_expired_notified_at'))) {
-    await pool.query('ALTER TABLE customers ADD COLUMN last_expiry_expired_notified_at DATE NULL');
-  }
-}
-
 async function relaxLegacyColumns() {
   // Older installs required age/email; make them optional for easier intake.
   if (await columnExists('customers', 'age')) {
@@ -183,11 +173,6 @@ async function relaxLegacyColumns() {
 async function ensureSchema() {
   for (const statement of TABLES) {
     await pool.query(statement);
-  }
-  try {
-    await ensureReminderColumns();
-  } catch (err) {
-    console.warn('[db] Reminder column migration skipped:', err.message);
   }
   try {
     await relaxLegacyColumns();

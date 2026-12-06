@@ -273,11 +273,22 @@
       <div class="panel-grid" style="margin-top:1.5rem;">
         <div class="panel glass">
           <div class="panel-head">
-            <h3>Expiry Reminders</h3>
-            <button class="btn btn-ghost btn-sm" id="runExpiryBtn">Run check now</button>
+            <h3>Owner Management</h3>
+            <button class="btn btn-primary btn-sm" id="addOwnerBtn">+ Add Owner</button>
           </div>
-          <div id="notifyStatus" class="notify-status"><p class="muted">Loading reminder status...</p></div>
-          <div id="notifyMsg" class="msg"></div>
+          <form id="addOwnerForm" class="form-grid hidden" style="margin-bottom:1rem;">
+            <label>Name <input name="name" required class="input"></label>
+            <label>Email <input name="email" type="email" required class="input"></label>
+            <label>Password <input name="password" type="password" minlength="6" required class="input" placeholder="At least 6 characters"></label>
+            <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddOwner">Cancel</button><button type="submit" class="btn btn-primary">Save Owner</button></div>
+          </form>
+          <div id="addOwnerMsg" class="msg"></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Name</th><th>Email</th><th>Added</th><th>Action</th></tr></thead>
+              <tbody id="ownerOwnerTableBody"></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="panel glass">
@@ -372,6 +383,22 @@
       </form>
       <div id="progressMsg" class="msg"></div>
       <div id="progressList" class="progress-list"><p class="muted">No progress entries yet.</p></div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="customerDetailsModal">
+    <div class="modal-card glass">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow" style="margin-bottom:.25rem;">Client Details</p>
+          <h3 id="customerDetailsTitle">Client</h3>
+        </div>
+        <button class="icon-btn" id="closeCustomerDetails" type="button" aria-label="Close details">&times;</button>
+      </div>
+      <div id="customerDetailsBody" class="details-body"></div>
+      <div class="form-actions">
+        <button type="button" class="btn btn-ghost" id="closeCustomerDetailsBtn">Close</button>
+      </div>
     </div>
   </div>
 
