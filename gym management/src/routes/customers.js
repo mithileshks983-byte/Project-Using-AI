@@ -109,7 +109,7 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
   const emailValue = email == null || String(email).trim() === '' ? null : String(email).toLowerCase().trim();
 
   const [[pkg]] = await pool.query(
-    'SELECT id, name, duration_days FROM packages WHERE id = ? AND is_active = 1',
+    'SELECT id, name, duration_days, price FROM packages WHERE id = ? AND is_active = 1',
     [packageId]
   );
   if (!pkg) {
@@ -177,7 +177,7 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
 
   const { fullName, age, gender, phone, email, packageId, startDate, amountPaid, trainerId } = req.body || {};
   const pkgId = packageId || existing.package_id;
-  const [[pkg]] = await pool.query('SELECT id, duration_days FROM packages WHERE id = ?', [pkgId]);
+  const [[pkg]] = await pool.query('SELECT id, duration_days, price FROM packages WHERE id = ?', [pkgId]);
   if (!pkg) return res.status(400).json({ error: 'Invalid package' });
 
   const ageValue = age == null || String(age).trim() === '' ? existing.age : Number(age);
