@@ -12,7 +12,7 @@
 <body>
   <div class="bg-grid"></div>
   <div class="bg-orbs" aria-hidden="true">
-    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span>
+    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span><span class="orb orb-d"></span><span class="orb orb-e"></span>
   </div>
 
   <nav class="nav" id="nav">
@@ -270,40 +270,43 @@
         </div>
       </div>
 
-      <div class="panel-grid" style="margin-top:1.5rem;">
-        <div class="panel glass">
-          <div class="panel-head">
-            <h3>Owner Management</h3>
-            <button class="btn btn-primary btn-sm" id="addOwnerBtn">+ Add Owner</button>
+      <div class="panel glass owner-details-panel" style="margin-top:1.5rem;" id="ownerDetailsPanel">
+        <div class="panel-head owner-details-head">
+          <div>
+            <h3>Owner Details</h3>
+            <p class="muted panel-sub">Add a partner, update existing owner details, change a password, or remove an owner account.</p>
           </div>
-          <form id="addOwnerForm" class="form-grid hidden" style="margin-bottom:1rem;">
-            <label>Name <input name="name" required class="input"></label>
-            <label>Email <input name="email" type="email" required class="input"></label>
-            <label>Password <input name="password" type="password" minlength="6" required class="input" placeholder="At least 6 characters"></label>
-            <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddOwner">Cancel</button><button type="submit" class="btn btn-primary">Save Owner</button></div>
-          </form>
-          <div id="addOwnerMsg" class="msg"></div>
-          <div class="table-wrap">
-            <table class="table">
-              <thead><tr><th>Name</th><th>Email</th><th>Added</th><th>Action</th></tr></thead>
-              <tbody id="ownerOwnerTableBody"></tbody>
-            </table>
-          </div>
+          <button class="btn btn-primary btn-sm" id="addOwnerBtn">+ Add Owner</button>
         </div>
+        <form id="addOwnerForm" class="form-grid hidden" style="margin-bottom:1rem;">
+          <input type="hidden" name="ownerId">
+          <p class="owner-form-title" id="ownerFormTitle">Add Owner</p>
+          <label>Name <input name="name" required class="input"></label>
+          <label>Email <input name="email" type="email" required class="input"></label>
+          <label>Password <input name="password" type="password" minlength="6" class="input" placeholder="At least 6 characters"><small class="field-hint" id="ownerPasswordHint">Required for a new owner</small></label>
+          <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddOwner">Cancel</button><button type="submit" class="btn btn-primary" id="saveOwnerBtn">Save Owner</button></div>
+        </form>
+        <div id="addOwnerMsg" class="msg"></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Name</th><th>Email</th><th>Added</th><th>Action</th></tr></thead>
+            <tbody id="ownerOwnerTableBody"></tbody>
+          </table>
+        </div>
+      </div>
 
-        <div class="panel glass">
-          <div class="panel-head"><h3>Data Export &amp; Backup</h3></div>
-          <p class="muted export-note">Download client, transaction, trainer, progress, and package data as CSV, or take a full JSON backup.</p>
-          <div class="export-actions">
-            <button class="btn btn-ghost btn-sm" data-export="clients">Clients CSV</button>
-            <button class="btn btn-ghost btn-sm" data-export="transactions">Transactions CSV</button>
-            <button class="btn btn-ghost btn-sm" data-export="trainers">Trainers CSV</button>
-            <button class="btn btn-ghost btn-sm" data-export="progress">Progress CSV</button>
-            <button class="btn btn-ghost btn-sm" data-export="packages">Packages CSV</button>
-            <button class="btn btn-primary btn-sm" data-backup>Full Backup (JSON)</button>
-          </div>
-          <div id="exportMsg" class="msg"></div>
+      <div class="panel glass" style="margin-top:1.5rem;">
+        <div class="panel-head"><h3>Data Export &amp; Backup</h3></div>
+        <p class="muted export-note">Download client, transaction, trainer, progress, and package data as CSV, or take a full JSON backup.</p>
+        <div class="export-actions">
+          <button class="btn btn-ghost btn-sm" data-export="clients">Clients CSV</button>
+          <button class="btn btn-ghost btn-sm" data-export="transactions">Transactions CSV</button>
+          <button class="btn btn-ghost btn-sm" data-export="trainers">Trainers CSV</button>
+          <button class="btn btn-ghost btn-sm" data-export="progress">Progress CSV</button>
+          <button class="btn btn-ghost btn-sm" data-export="packages">Packages CSV</button>
+          <button class="btn btn-primary btn-sm" data-backup>Full Backup (JSON)</button>
         </div>
+        <div id="exportMsg" class="msg"></div>
       </div>
     </section>
   </main>

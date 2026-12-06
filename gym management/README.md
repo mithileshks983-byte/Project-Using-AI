@@ -15,7 +15,7 @@ Only two login roles exist:
 
 ## Features
 
-- 365 FITNESS branding with a dark, responsive neon UI.
+- 365 FITNESS branding with a dark, responsive neon UI and an animated background.
 - Owner dashboard: revenue, monthly income, pending renewals, active members, all-client management, transaction filters.
 - Click **View** on any client (including the Expiring and Expired filters) for a read-only detail card with contact, package, dates, payment, and progress access.
 - Owner can add, approve/reject, and delete trainer accounts.
@@ -26,7 +26,7 @@ Only two login roles exist:
 - AI Workout Planner, AI Diet Planner, and AI BMI Checker built into the chat widget.
 - **365 FITNESS AI help chat** available on every page from the bottom-right button. It uses Gemini or OpenAI when a key is configured, with a built-in local gym assistant as fallback.
 - Daily cron at 00:00 to update membership statuses automatically.
-- Multiple owner accounts for partnerships: any owner can add or remove other owners from the dashboard.
+- Multiple owner accounts for partnerships: any owner can add partners, edit owner details, change passwords, or remove other owners from the dashboard.
 - JWT authentication with Owner/Trainer role enforcement.
 - Password reset codes for Owner/Trainer only.
 
@@ -235,6 +235,7 @@ Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
 - `PATCH /api/owner/trainers/:id/status`
 - `DELETE /api/owner/trainers/:id` (blocked when clients or transactions are linked)
 - `GET/POST /api/owner/owners` (list or add partner owner accounts)
+- `PUT /api/owner/owners/:id` (edit owner name, email, or password)
 - `DELETE /api/owner/owners/:id` (cannot remove yourself or the last owner)
 - `GET /api/owner/customers`
 - `GET /api/owner/export/:type` (`clients`, `transactions`, `trainers`, `progress`, `packages`)

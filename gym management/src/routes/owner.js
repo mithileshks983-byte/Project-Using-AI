@@ -186,6 +186,48 @@ router.post('/owners', asyncHandler(async (req, res) => {
   }
 }));
 
+router.put('/owners/:id', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const { name, email, password } = req.body || {};
+  const missing = [];
+  if (!name || !String(name).trim()) missing.push('Name');
+  if (!email || !String(email).trim()) missing.push('Email');
+  if (missing.length) return res.status(400).json({ error: 'Missing fields: ' + missing.join(', ') });
+
+  const [[owner]] = await pool.query('SELECT id FROM owners WHERE id = ?', [id]);
+  if (!owner) return res.status(404).json({ error: 'Owner not found' });
+
+  const newPassword = password == null ? '' : String(password);
+  if (newPassword && newPassword.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters' });
+  }
+
+  try {
+    if (newPassword) {
+      const hash = await bcrypt.hash(newPassword, 10);
+      await pool.query(
+        'UPDATE owners SET name = ?, email = ?, password_hash = ? WHERE id = ?',
+        [String(name).trim(), String(email).toLowerCase().trim(), hash, id]
+      );
+    } else {
+      await pool.query(
+        'UPDATE owners SET name = ?, email = ? WHERE id = ?',
+        [String(name).trim(), String(email).toLowerCase().trim(), id]
+      );
+    }
+    const [[updated]] = await pool.query(
+      'SELECT id, name, email, created_at FROM owners WHERE id = ?',
+      [id]
+    );
+    res.json({ message: 'Owner updated', owner: updated });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'An owner with this email already exists' });
+    }
+    throw err;
+  }
+}));
+
 router.delete('/owners/:id', asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   if (id === Number(req.user.id)) {

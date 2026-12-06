@@ -74,12 +74,15 @@
       </tr>`).join('');
   }
 
+  let ownersCache = [];
+
   async function loadOwners() {
     const tbody = document.getElementById('ownerOwnerTableBody');
     if (!tbody) return;
     try {
       const data = await API.get('/api/owner/owners');
       const rows = data.owners || [];
+      ownersCache = rows;
       const me = API.getUser();
       if (!rows.length) {
         tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#9aa7b7;padding:2rem;">No owner accounts found.</td></tr>';
@@ -92,14 +95,55 @@
             <td>${esc(o.name)}${isMe ? ' <span class="badge badge-active">You</span>' : ''}</td>
             <td>${esc(o.email)}</td>
             <td>${esc(String(o.created_at).slice(0,10))}</td>
-            <td>${isMe
-              ? '<span class="muted" style="font-size:.8rem;">Current account</span>'
-              : `<button class="btn btn-ghost btn-sm" data-owner-remove="${o.id}" data-name="${esc(o.name)}" style="color:#ff9aa2;">Remove</button>`}</td>
+            <td><div class="actions">
+              <button class="btn btn-ghost btn-sm" data-owner-edit="${o.id}">Edit</button>
+              ${isMe
+                ? '<span class="muted owner-lock-note">Current account</span>'
+                : `<button class="btn btn-ghost btn-sm" data-owner-remove="${o.id}" data-name="${esc(o.name)}" style="color:#ff9aa2;">Remove</button>`}
+            </div></td>
           </tr>`;
       }).join('');
     } catch (err) {
       tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#ff9aa2;padding:2rem;">${esc(err.message)}</td></tr>`;
     }
+  }
+
+  function resetOwnerForm() {
+    const form = document.getElementById('addOwnerForm');
+    if (!form) return;
+    form.reset();
+    form.elements.ownerId.value = '';
+    form.classList.add('hidden');
+    document.getElementById('ownerFormTitle').textContent = 'Add Owner';
+    document.getElementById('saveOwnerBtn').textContent = 'Save Owner';
+    document.getElementById('ownerPasswordHint').textContent = 'Required for a new owner';
+    form.elements.password.required = true;
+  }
+
+  function openOwnerForm(owner) {
+    const form = document.getElementById('addOwnerForm');
+    if (!form) return;
+    form.reset();
+    const msg = document.getElementById('addOwnerMsg');
+    msg.className = 'msg'; msg.textContent = '';
+    if (owner) {
+      form.elements.ownerId.value = owner.id;
+      form.elements.name.value = owner.name;
+      form.elements.email.value = owner.email;
+      form.elements.password.required = false;
+      document.getElementById('ownerFormTitle').textContent = 'Edit Owner Details';
+      document.getElementById('saveOwnerBtn').textContent = 'Update Owner';
+      document.getElementById('ownerPasswordHint').textContent = 'Leave blank to keep the current password';
+    } else {
+      form.elements.ownerId.value = '';
+      form.elements.password.required = true;
+      document.getElementById('ownerFormTitle').textContent = 'Add Owner';
+      document.getElementById('saveOwnerBtn').textContent = 'Save Owner';
+      document.getElementById('ownerPasswordHint').textContent = 'Required for a new owner';
+    }
+    form.classList.remove('hidden');
+    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    form.elements.name.focus();
   }
 
   function setExportMsg(id, text, type) {
@@ -176,25 +220,40 @@
     const addOwnerBtn = document.getElementById('addOwnerBtn');
     const ownerForm = document.getElementById('addOwnerForm');
     const cancelOwner = document.getElementById('cancelAddOwner');
-    if (addOwnerBtn && ownerForm) addOwnerBtn.addEventListener('click', () => {
-      ownerForm.classList.toggle('hidden');
-      const m = document.getElementById('addOwnerMsg');
-      m.className = 'msg'; m.textContent = '';
-    });
-    if (cancelOwner && ownerForm) cancelOwner.addEventListener('click', () => { ownerForm.classList.add('hidden'); ownerForm.reset(); });
+    if (addOwnerBtn && ownerForm) addOwnerBtn.addEventListener('click', () => openOwnerForm(null));
+    if (cancelOwner && ownerForm) cancelOwner.addEventListener('click', resetOwnerForm);
     if (ownerForm) ownerForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(ownerForm);
       const msg = document.getElementById('addOwnerMsg');
+      const id = fd.get('ownerId');
+      const password = String(fd.get('password') || '');
+      const body = { name: String(fd.get('name') || '').trim(), email: String(fd.get('email') || '').trim() };
+      if (password) body.password = password;
       try {
-        await API.post('/api/owner/owners', Object.fromEntries(fd.entries()));
-        msg.className = 'msg success'; msg.textContent = 'Owner added. They can log in with that email and password.';
-        ownerForm.reset(); ownerForm.classList.add('hidden');
+        if (id) {
+          const data = await API.put('/api/owner/owners/' + id, body);
+          const me = API.getUser();
+          if (me && Number(id) === Number(me.id)) {
+            API.setSession(API.getToken(), { ...me, name: data.owner.name, email: data.owner.email });
+          }
+          msg.className = 'msg success'; msg.textContent = 'Owner details updated.';
+        } else {
+          await API.post('/api/owner/owners', body);
+          msg.className = 'msg success'; msg.textContent = 'Owner added. They can log in with that email and password.';
+        }
+        resetOwnerForm();
         await loadOwners();
       } catch (err) { msg.className = 'msg error'; msg.textContent = err.message; }
     });
     const ownerTable = document.getElementById('ownerOwnerTableBody');
     if (ownerTable) ownerTable.addEventListener('click', async (e) => {
+      const edit = e.target.closest('[data-owner-edit]');
+      if (edit) {
+        const owner = ownersCache.find(o => String(o.id) === String(edit.dataset.ownerEdit));
+        if (owner) openOwnerForm(owner);
+        return;
+      }
       const btn = e.target.closest('[data-owner-remove]');
       if (!btn) return;
       if (!confirm(`Remove owner ${btn.dataset.name}? They will no longer be able to log in.`)) return;
