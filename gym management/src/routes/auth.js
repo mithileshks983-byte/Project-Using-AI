@@ -2,7 +2,7 @@
 const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
 const { signToken, requireAuth } = require('../middleware/auth');
-const { asyncHandler, generateOtp } = require('../utils/helpers');
+const { asyncHandler, generateOtp, logActivity } = require('../utils/helpers');
 const { sendNotification } = require('../services/notificationService');
 
 const router = express.Router();
@@ -26,6 +26,8 @@ router.post('/owner/login', asyncHandler(async (req, res) => {
   }
 
   const user = { id: owner.id, role: 'owner', name: owner.name, email: owner.email };
+  await pool.query('UPDATE owners SET last_login_at = NOW() WHERE id = ?', [owner.id]);
+  await logActivity({ actorType: 'owner', actorId: owner.id, action: 'login', entityType: 'owner', entityId: owner.id });
   res.json({ token: signToken(user), user });
 }));
 
@@ -49,7 +51,8 @@ router.post('/trainer/login', asyncHandler(async (req, res) => {
     return res.status(403).json({ error: `Trainer account is ${trainer.status}. Owner approval required.` });
   }
 
-  await pool.query('UPDATE trainers SET is_verified = 1 WHERE id = ?', [trainer.id]);
+  await pool.query('UPDATE trainers SET is_verified = 1, last_login_at = NOW() WHERE id = ?', [trainer.id]);
+  await logActivity({ actorType: 'trainer', actorId: trainer.id, action: 'login', entityType: 'trainer', entityId: trainer.id });
 
   const user = {
     id: trainer.id,

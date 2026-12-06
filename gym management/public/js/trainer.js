@@ -43,7 +43,7 @@
         <td>${esc(c.full_name)}</td><td>${esc(c.age)}</td><td>${esc(c.gender)}</td>
         <td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${esc(c.package_name)}</td>
         <td>${esc(String(c.start_date).slice(0,10))}</td><td>${esc(String(c.end_date).slice(0,10))}</td><td>${money(c.amount_paid)}</td>
-        <td>${badge(c.status)}</td>
+        <td>${badge(c.status)}${Number(c.balance_due || 0) > 0 ? ` <span class="badge badge-expired" style="font-size:.7rem;margin-left:.3rem;">Due ₹${Number(c.balance_due).toLocaleString('en-IN')}</span>` : ''}</td>
         <td><div class="actions">
           <button class="btn btn-primary btn-sm" data-view="${c.id}">View</button>
           <button class="btn btn-ghost btn-sm" data-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
@@ -185,12 +185,23 @@
     const photo = c.photo_path
       ? `<img class="details-photo" src="${esc(c.photo_path)}" alt="Client photo">`
       : '<div class="details-photo-empty">No photo</div>';
+    const balanceDue = Number(c.balance_due || 0);
+    const balanceHtml = balanceDue > 0
+      ? `<span style="color:#ff9aa2;font-weight:700;">Balance due: ₹${balanceDue.toLocaleString('en-IN')}</span>`
+      : '<span style="color:#d9f99d;">No balance due</span>';
+    const amountPaidHtml = `₹${Number(c.amount_paid || 0).toLocaleString('en-IN')}`;
+    const actionButtons = currentRole === 'owner'
+      ? `<div class="form-actions" style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+           <button type="button" class="btn btn-primary btn-sm" onclick="quickPayment(${c.id})">Record Payment</button>
+           <button type="button" class="btn btn-ghost btn-sm" onclick="quickRenewal(${c.id})">Renew Membership</button>
+         </div>`
+      : '';
     body.innerHTML = `
       <div class="details-top">
         ${photo}
         <div>
           <div class="details-value" style="font-size:1.2rem;font-weight:600;margin-bottom:.4rem;">${esc(c.full_name)}</div>
-          <div>${badge(c.status)}</div>
+          <div>${badge(c.status)} ${balanceHtml}</div>
           <p class="muted" style="margin-top:.55rem;font-size:.85rem;">${esc(daysLeftLabel(c.end_date))}</p>
         </div>
       </div>
@@ -203,11 +214,39 @@
         ${detailItem('Trainer', esc(trainer))}
         ${detailItem('Start Date', esc(String(c.start_date).slice(0, 10)))}
         ${detailItem('End Date', esc(String(c.end_date).slice(0, 10)))}
-        ${detailItem('Amount Paid', money(c.amount_paid))}
+        ${detailItem('Amount Paid', amountPaidHtml)}
+        ${detailItem('Balance Due', balanceDue > 0 ? `₹${balanceDue.toLocaleString('en-IN')}` : '₹0')}
         ${detailItem('Status', esc(c.status))}
-      </div>`;
+      </div>
+      ${actionButtons}`;
     document.getElementById('customerDetailsModal').classList.remove('hidden');
   }
+
+  window.quickPayment = async (id) => {
+    const amount = prompt('Enter payment amount (₹):');
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) return;
+    try {
+      await API.post(`/api/owner/customers/${id}/payment`, { amount: Number(amount), paymentType: 'Other', notes: 'Payment from client details' });
+      window.UI.toast('Payment recorded');
+      document.getElementById('customerDetailsModal').classList.add('hidden');
+      await loadOwnerCustomers();
+      await loadStatsSafe();
+    } catch (err) { window.UI.toast(err.message, true); }
+  };
+
+  window.quickRenewal = async (id) => {
+    const pkgId = prompt('Enter package ID for renewal:');
+    if (!pkgId || isNaN(Number(pkgId))) return;
+    const amount = prompt('Enter amount paid (₹):');
+    if (!amount || isNaN(Number(amount))) return;
+    try {
+      await API.post(`/api/owner/customers/${id}/renewal`, { packageId: Number(pkgId), amountPaid: Number(amount), paymentType: 'Renewal' });
+      window.UI.toast('Membership renewed');
+      document.getElementById('customerDetailsModal').classList.add('hidden');
+      await loadOwnerCustomers();
+      await loadStatsSafe();
+    } catch (err) { window.UI.toast(err.message, true); }
+  };
 
   function closeDetails() {
     document.getElementById('customerDetailsModal').classList.add('hidden');
@@ -348,9 +387,12 @@
       <tr>
         <td>${c.photo_path ? `<img src="${esc(c.photo_path)}" alt="photo" class="avatar-sm">` : '<span style="color:#9aa7b7">-</span>'}</td>
         <td>${esc(c.full_name)}</td><td>${esc(c.trainer_name || '-')}</td><td>${esc(c.phone)}</td><td>${esc(c.package_name)}</td>
-        <td>${esc(String(c.end_date).slice(0,10))}</td><td>${badge(c.status)}</td>
+        <td>${esc(String(c.end_date).slice(0,10))}</td>
+        <td>${badge(c.status)}${Number(c.balance_due || 0) > 0 ? ` <span class="badge badge-expired" style="font-size:.7rem;margin-left:.3rem;">Due ₹${Number(c.balance_due).toLocaleString('en-IN')}</span>` : ''}</td>
         <td><div class="actions">
           <button class="btn btn-primary btn-sm" data-owner-view="${c.id}">View</button>
+          <button class="btn btn-ghost btn-sm" data-owner-pay="${c.id}" data-name="${esc(c.full_name)}" data-due="${Number(c.balance_due || 0)}">Pay</button>
+          <button class="btn btn-ghost btn-sm" data-owner-renew="${c.id}" data-name="${esc(c.full_name)}">Renew</button>
           <button class="btn btn-ghost btn-sm" data-owner-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
           <button class="btn btn-ghost btn-sm" data-owner-edit="${c.id}">Edit</button>
           <button class="btn btn-ghost btn-sm" data-owner-del="${c.id}" style="color:#ff9aa2;">Delete</button>
@@ -368,6 +410,8 @@
     document.getElementById('customerTableBody').addEventListener('click', onTableClick);
     document.getElementById('ownerCustomerTableBody').addEventListener('click', async (e) => {
       const view = e.target.closest('[data-owner-view]');
+      const pay = e.target.closest('[data-owner-pay]');
+      const renew = e.target.closest('[data-owner-renew]');
       const del = e.target.closest('[data-owner-del]');
       const edit = e.target.closest('[data-owner-edit]');
       const progress = e.target.closest('[data-owner-progress]');
@@ -376,7 +420,37 @@
         if (c) openDetails(c);
         return;
       }
-      if (progress) {
+      if (pay) {
+        const c = ownerCustomers.find(x => String(x.id) === pay.dataset.ownerPay);
+        if (c) {
+          const amount = prompt(`Enter payment amount for ${c.name} (balance due: ₹${pay.dataset.due}):`);
+          if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) return;
+          try {
+            await API.post(`/api/owner/customers/${c.id}/payment`, { amount: Number(amount), paymentType: 'Other', notes: 'Partial payment via dashboard' });
+            window.UI.toast('Payment recorded');
+            await loadOwnerCustomers();
+            await loadStatsSafe();
+          } catch (err) { window.UI.toast(err.message, true); }
+        }
+        return;
+      }
+      if (renew) {
+        const c = ownerCustomers.find(x => String(x.id) === renew.dataset.ownerRenew);
+        if (c) {
+          const pkgId = prompt(`Enter package ID for renewal for ${c.name}:`);
+          if (!pkgId || isNaN(Number(pkgId))) return;
+          const amount = prompt(`Enter amount paid (₹):`);
+          if (!amount || isNaN(Number(amount))) return;
+          try {
+            await API.post(`/api/owner/customers/${c.id}/renewal`, { packageId: Number(pkgId), amountPaid: Number(amount), paymentType: 'Renewal' });
+            window.UI.toast('Membership renewed');
+            await loadOwnerCustomers();
+            await loadStatsSafe();
+          } catch (err) { window.UI.toast(err.message, true); }
+        }
+        return;
+      }
+      if (del) {
         openProgress(progress.dataset.ownerProgress, progress.dataset.name);
         return;
       }

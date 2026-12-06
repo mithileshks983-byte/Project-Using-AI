@@ -1,4 +1,6 @@
-﻿function asyncHandler(fn) {
+﻿const pool = require('../config/db');
+
+function asyncHandler(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
 
@@ -44,4 +46,17 @@ function generateOtp() {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
-module.exports = { asyncHandler, today, toDateOnly, addDays, daysBetween, computeStatus, generateOtp };
+async function logActivity({ actorType, actorId, action, entityType, entityId, details }) {
+  try {
+    await pool.query(
+      `INSERT INTO activity_log (actor_type, actor_id, action, entity_type, entity_id, details)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [actorType, actorId, action, entityType, entityId == null ? null : Number(entityId),
+        details ? JSON.stringify(details) : null]
+    );
+  } catch (err) {
+    console.warn('[activity] log failed:', err.message);
+  }
+}
+
+module.exports = { asyncHandler, today, toDateOnly, addDays, daysBetween, computeStatus, generateOtp, logActivity };

@@ -12,6 +12,11 @@ const TABLES = [
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
+    phone VARCHAR(30) NULL,
+    photo_path VARCHAR(255) NULL,
+    role VARCHAR(50) NOT NULL DEFAULT 'Partner',
+    last_login_at DATETIME NULL,
+    password_changed_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`,
 
@@ -24,6 +29,8 @@ const TABLES = [
     password_hash VARCHAR(255) NOT NULL,
     status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
     is_verified TINYINT(1) NOT NULL DEFAULT 0,
+    last_login_at DATETIME NULL,
+    password_changed_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`,
@@ -51,7 +58,8 @@ const TABLES = [
     package_id INT NOT NULL,
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
-    amount_paid DECIMAL(10,2) NOT NULL,
+    amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0,
+    balance_due DECIMAL(10,2) NOT NULL DEFAULT 0,
     status ENUM('Active', 'Expiring Soon', 'Expired') NOT NULL DEFAULT 'Active',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -110,6 +118,20 @@ const TABLES = [
     consumed_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_lookup (user_type, user_id, code)
+  ) ENGINE=InnoDB`,
+
+  `CREATE TABLE IF NOT EXISTS activity_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    actor_type ENUM('owner', 'trainer') NOT NULL,
+    actor_id INT NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id INT NULL,
+    details JSON NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_actor (actor_type, actor_id),
+    INDEX idx_created (created_at),
+    INDEX idx_entity (entity_type, entity_id)
   ) ENGINE=InnoDB`
 ];
 
@@ -142,8 +164,8 @@ async function seedOwnerIfEmpty() {
 
   const hash = await bcrypt.hash(password, 10);
   await pool.query(
-    'INSERT INTO owners (name, email, password_hash) VALUES (?, ?, ?)',
-    [String(process.env.SEED_OWNER_NAME || 'Owner').trim(), email, hash]
+    'INSERT INTO owners (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+    [String(process.env.SEED_OWNER_NAME || 'Owner').trim(), email, hash, 'Owner']
   );
   console.log('[db] Initial owner account created from SEED_OWNER_* environment variables');
 }
@@ -167,6 +189,38 @@ async function relaxLegacyColumns() {
   }
   if (await columnExists('trainers', 'email')) {
     await pool.query('ALTER TABLE trainers MODIFY COLUMN email VARCHAR(150) NULL');
+  }
+
+  // Add new columns to existing tables if missing (safe migration for live DBs).
+  if (await columnExists('owners', 'id')) {
+    if (!(await columnExists('owners', 'phone'))) {
+      await pool.query('ALTER TABLE owners ADD COLUMN phone VARCHAR(30) NULL');
+    }
+    if (!(await columnExists('owners', 'photo_path'))) {
+      await pool.query('ALTER TABLE owners ADD COLUMN photo_path VARCHAR(255) NULL');
+    }
+    if (!(await columnExists('owners', 'role'))) {
+      await pool.query("ALTER TABLE owners ADD COLUMN role VARCHAR(50) NOT NULL DEFAULT 'Partner'");
+    }
+    if (!(await columnExists('owners', 'last_login_at'))) {
+      await pool.query('ALTER TABLE owners ADD COLUMN last_login_at DATETIME NULL');
+    }
+    if (!(await columnExists('owners', 'password_changed_at'))) {
+      await pool.query('ALTER TABLE owners ADD COLUMN password_changed_at DATETIME NULL');
+    }
+  }
+  if (await columnExists('trainers', 'id')) {
+    if (!(await columnExists('trainers', 'last_login_at'))) {
+      await pool.query('ALTER TABLE trainers ADD COLUMN last_login_at DATETIME NULL');
+    }
+    if (!(await columnExists('trainers', 'password_changed_at'))) {
+      await pool.query('ALTER TABLE trainers ADD COLUMN password_changed_at DATETIME NULL');
+    }
+  }
+  if (await columnExists('customers', 'id')) {
+    if (!(await columnExists('customers', 'balance_due'))) {
+      await pool.query('ALTER TABLE customers ADD COLUMN balance_due DECIMAL(10,2) NOT NULL DEFAULT 0');
+    }
   }
 }
 

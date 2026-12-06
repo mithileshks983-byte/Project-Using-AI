@@ -131,12 +131,14 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
   const endDate = addDays(startDate, pkg.duration_days);
   const status = computeStatus(endDate, today());
   const photoPath = req.file ? `/uploads/customers/${req.file.filename}` : null;
+  const paidAmount = Number(amountPaid);
+  const balanceDue = Math.max(0, Number(pkg.price) - paidAmount);
 
   const [result] = await pool.query(
     `INSERT INTO customers
        (trainer_id, full_name, age, gender, phone, email, photo_path,
-        password_hash, package_id, start_date, end_date, amount_paid, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        password_hash, package_id, start_date, end_date, amount_paid, balance_due, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
     [
       assignedTrainerId,
       fullName.trim(),
@@ -148,7 +150,8 @@ router.post('/', upload.single('photo'), asyncHandler(async (req, res) => {
       pkg.id,
       startDate,
       endDate,
-      Number(amountPaid),
+      paidAmount,
+      balanceDue,
       status
     ]
   );
@@ -190,11 +193,13 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
   const endDate = addDays(sDate, pkg.duration_days);
   const status = computeStatus(endDate, today());
   const photoPath = req.file ? `/uploads/customers/${req.file.filename}` : (existing.photo_path || null);
+  const newAmountPaid = Number(amountPaid ?? existing.amount_paid);
+  const newBalanceDue = Math.max(0, Number(pkg.price) - newAmountPaid);
 
   await pool.query(
     `UPDATE customers
      SET trainer_id = ?, full_name = ?, age = ?, gender = ?, phone = ?, email = ?,
-         photo_path = ?, package_id = ?, start_date = ?, end_date = ?, amount_paid = ?, status = ?
+         photo_path = ?, package_id = ?, start_date = ?, end_date = ?, amount_paid = ?, balance_due = ?, status = ?
      WHERE id = ?`,
     [
       newTrainerId,
@@ -207,7 +212,8 @@ router.put('/:id', upload.single('photo'), asyncHandler(async (req, res) => {
       pkg.id,
       sDate,
       endDate,
-      Number(amountPaid ?? existing.amount_paid),
+      newAmountPaid,
+      newBalanceDue,
       status,
       id
     ]

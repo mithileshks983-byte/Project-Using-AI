@@ -21,6 +21,11 @@ CREATE TABLE owners (
   name VARCHAR(100) NOT NULL,
   email VARCHAR(150) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  phone VARCHAR(30) NULL,
+  photo_path VARCHAR(255) NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'Partner',
+  last_login_at DATETIME NULL,
+  password_changed_at DATETIME NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -34,6 +39,8 @@ CREATE TABLE trainers (
   password_hash VARCHAR(255) NOT NULL,
   status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   is_verified TINYINT(1) NOT NULL DEFAULT 0,
+  last_login_at DATETIME NULL,
+  password_changed_at DATETIME NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -63,7 +70,8 @@ CREATE TABLE customers (
   package_id INT NOT NULL,
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
-  amount_paid DECIMAL(10,2) NOT NULL,
+  amount_paid DECIMAL(10,2) NOT NULL DEFAULT 0,
+  balance_due DECIMAL(10,2) NOT NULL DEFAULT 0,
   status ENUM('Active', 'Expiring Soon', 'Expired') NOT NULL DEFAULT 'Active',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -125,4 +133,19 @@ CREATE TABLE password_resets (
   consumed_at DATETIME NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_lookup (user_type, user_id, code)
+) ENGINE=InnoDB;
+
+-- Activity log: who did what, when, and on which entity.
+CREATE TABLE activity_log (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  actor_type ENUM('owner', 'trainer') NOT NULL,
+  actor_id INT NOT NULL,
+  action VARCHAR(100) NOT NULL,
+  entity_type VARCHAR(50) NOT NULL,
+  entity_id INT NULL,
+  details JSON NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_actor (actor_type, actor_id),
+  INDEX idx_created (created_at),
+  INDEX idx_entity (entity_type, entity_id)
 ) ENGINE=InnoDB;

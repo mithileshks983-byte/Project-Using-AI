@@ -403,6 +403,10 @@ select option:checked {
 .field-hint { display: block; margin-top: .3rem; font-size: .72rem; color: var(--muted); }
 .owner-lock-note { font-size: .78rem; }
 
+.activity-log-table { font-size: .85rem; }
+
+.balance-due { color: #ff9aa2; font-weight: 700; }
+
 @media (max-width: 720px) {
   .progress-photo { width: 100%; }
   .owner-details-head { flex-direction: column; align-items: stretch; }

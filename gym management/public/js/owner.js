@@ -69,6 +69,7 @@
         <td><div class="actions">
           ${t.status !== 'approved' ? `<button class="btn btn-primary btn-sm" data-trainer-status="${t.id}" data-status="approved">Approve</button>` : ''}
           ${t.status !== 'rejected' ? `<button class="btn btn-ghost btn-sm" data-trainer-status="${t.id}" data-status="rejected">Reject</button>` : ''}
+          <button class="btn btn-ghost btn-sm" data-trainer-reset="${t.id}" data-name="${esc(t.name)}" style="color:#00d4ff;">Reset Password</button>
           <button class="btn btn-ghost btn-sm" data-trainer-delete="${t.id}" data-name="${esc(t.name)}" style="color:#ff9aa2;">Delete</button>
         </div></td>
       </tr>`).join('');
@@ -94,6 +95,8 @@
           <tr>
             <td>${esc(o.name)}${isMe ? ' <span class="badge badge-active">You</span>' : ''}</td>
             <td>${esc(o.email)}</td>
+            <td>${esc(o.phone || '-')}</td>
+            <td><span class="badge">${esc(o.role || 'Partner')}</span></td>
             <td>${esc(String(o.created_at).slice(0,10))}</td>
             <td><div class="actions">
               <button class="btn btn-ghost btn-sm" data-owner-edit="${o.id}">Edit</button>
@@ -130,6 +133,8 @@
       form.elements.ownerId.value = owner.id;
       form.elements.name.value = owner.name;
       form.elements.email.value = owner.email;
+      form.elements.phone.value = owner.phone || '';
+      form.elements.role.value = owner.role || 'Partner';
       form.elements.password.required = false;
       document.getElementById('ownerFormTitle').textContent = 'Edit Owner Details';
       document.getElementById('saveOwnerBtn').textContent = 'Update Owner';
@@ -187,6 +192,16 @@
         } catch (err) { window.UI.toast(err.message, true); }
         return;
       }
+      const reset = e.target.closest('[data-trainer-reset]');
+      if (reset) {
+        const newPassword = prompt(`Enter new password for ${reset.dataset.name}:`);
+        if (!newPassword || newPassword.length < 6) { window.UI.toast('Password must be at least 6 characters', true); return; }
+        try {
+          await API.put(`/api/owner/trainers/${reset.dataset.trainerReset}/password`, { password: newPassword });
+          window.UI.toast('Trainer password reset');
+        } catch (err) { window.UI.toast(err.message, true); }
+        return;
+      }
       const btn = e.target.closest('[data-trainer-status]');
       if (!btn) return;
       try {
@@ -228,7 +243,12 @@
       const msg = document.getElementById('addOwnerMsg');
       const id = fd.get('ownerId');
       const password = String(fd.get('password') || '');
-      const body = { name: String(fd.get('name') || '').trim(), email: String(fd.get('email') || '').trim() };
+      const body = {
+        name: String(fd.get('name') || '').trim(),
+        email: String(fd.get('email') || '').trim(),
+        phone: String(fd.get('phone') || '').trim() || null,
+        role: String(fd.get('role') || 'Partner').trim()
+      };
       if (password) body.password = password;
       try {
         if (id) {
@@ -266,13 +286,42 @@
   }
 
   async function load() {
-    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadOwners()]);
+    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadOwners(), loadActivity()]);
     await Trainer.loadPackages();
     await Trainer.loadOwnerCustomers();
     const search = document.getElementById('ownerCustomerSearch');
     const filter = document.getElementById('ownerStatusFilter');
     if (search && !search._bound) { search._bound = true; search.addEventListener('input', debounce(() => Trainer.loadOwnerCustomers(), 300)); }
     if (filter && !filter._bound) { filter._bound = true; filter.addEventListener('change', () => Trainer.loadOwnerCustomers()); }
+  }
+
+  async function loadActivity() {
+    const tbody = document.getElementById('activityLogTableBody');
+    if (!tbody) return;
+    try {
+      const data = await API.get('/api/owner/activity?limit=30');
+      const rows = data.activities || [];
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#9aa7b7;padding:2rem;">No recent activity.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(a => {
+        const when = a.created_at ? String(a.created_at).slice(0, 16).replace('T', ' ') : '-';
+        let details = '';
+        if (a.details) {
+          try { const d = typeof a.details === 'string' ? JSON.parse(a.details) : a.details; details = JSON.stringify(d).slice(0, 120); } catch { details = String(a.details).slice(0, 120); }
+        }
+        return `
+          <tr>
+            <td>${esc(a.action)}</td>
+            <td>${esc(a.actor_name || '-')}</td>
+            <td>${esc(details)}</td>
+            <td>${esc(when)}</td>
+          </tr>`;
+      }).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#ff9aa2;padding:2rem;">${esc(err.message)}</td></tr>`;
+    }
   }
 
   function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }

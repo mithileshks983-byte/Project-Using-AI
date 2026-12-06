@@ -283,14 +283,27 @@
           <p class="owner-form-title" id="ownerFormTitle">Add Owner</p>
           <label>Name <input name="name" required class="input"></label>
           <label>Email <input name="email" type="email" required class="input"></label>
+          <label>Phone <input name="phone" class="input" placeholder="Optional"></label>
+          <label>Role <select name="role" class="input"><option value="Partner">Partner</option><option value="Manager">Manager</option><option value="Owner">Owner</option></select></label>
           <label>Password <input name="password" type="password" minlength="6" class="input" placeholder="At least 6 characters"><small class="field-hint" id="ownerPasswordHint">Required for a new owner</small></label>
           <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddOwner">Cancel</button><button type="submit" class="btn btn-primary" id="saveOwnerBtn">Save Owner</button></div>
         </form>
         <div id="addOwnerMsg" class="msg"></div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Added</th><th>Action</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Added</th><th>Action</th></tr></thead>
             <tbody id="ownerOwnerTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel glass" style="margin-top:1.5rem;">
+        <div class="panel-head"><h3>Activity Log</h3></div>
+        <p class="muted export-note">Recent actions by owners and trainers: who added, edited, removed, or reset what, and when.</p>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Action</th><th>By</th><th>Details</th><th>When</th></tr></thead>
+            <tbody id="activityLogTableBody"></tbody>
           </table>
         </div>
       </div>
