@@ -70,6 +70,7 @@
           ${t.status !== 'approved' ? `<button class="btn btn-primary btn-sm" data-trainer-status="${t.id}" data-status="approved">Approve</button>` : ''}
           ${t.status !== 'rejected' ? `<button class="btn btn-ghost btn-sm" data-trainer-status="${t.id}" data-status="rejected">Reject</button>` : ''}
           <button class="btn btn-ghost btn-sm" data-trainer-reset="${t.id}" data-name="${esc(t.name)}" style="color:#00d4ff;">Reset Password</button>
+          <button class="btn btn-ghost btn-sm" data-trainer-edit="${t.id}" data-name="${esc(t.name)}" style="color:#00d4ff;">Edit</button>
           <button class="btn btn-ghost btn-sm" data-trainer-delete="${t.id}" data-name="${esc(t.name)}" style="color:#ff9aa2;">Delete</button>
         </div></td>
       </tr>`).join('');
@@ -199,6 +200,28 @@
         try {
           await API.put(`/api/owner/trainers/${reset.dataset.trainerReset}/password`, { password: newPassword });
           window.UI.toast('Trainer password reset');
+        } catch (err) { window.UI.toast(err.message, true); }
+        return;
+      }
+      const editTrainer = e.target.closest('[data-trainer-edit]');
+      if (editTrainer) {
+        const name = prompt(`Enter new name for ${editTrainer.dataset.name}:`);
+        if (name === null || !name.trim()) { window.UI.toast('Name is required', true); return; }
+        const email = prompt('Enter email (leave blank to clear):');
+        const phone = prompt('Enter phone (leave blank to clear):');
+        const password = prompt('Enter new password (min 6 chars, leave blank to keep current):');
+        if (password !== null && password.trim() && password.trim().length < 6) {
+          window.UI.toast('Password must be at least 6 characters', true); return;
+        }
+        try {
+          await API.put(`/api/owner/trainers/${editTrainer.dataset.trainerEdit}`, {
+            name: name.trim(),
+            email: email === null ? null : String(email).trim() || null,
+            phone: phone === null ? null : String(phone).trim() || null,
+            password: password === null ? null : String(password).trim() || null
+          });
+          window.UI.toast('Trainer updated');
+          await loadTrainers();
         } catch (err) { window.UI.toast(err.message, true); }
         return;
       }

@@ -106,6 +106,51 @@ router.put('/trainers/:id/password', asyncHandler(async (req, res) => {
   res.json({ message: 'Trainer password reset successfully' });
 }));
 
+// Owner can edit trainer details (name, email, phone, password, status).
+router.put('/trainers/:id', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const { name, email, phone, password, status } = req.body || {};
+  const missing = [];
+  if (!name || !String(name).trim()) missing.push('Name');
+  if (missing.length) return res.status(400).json({ error: 'Missing fields: ' + missing.join(', ') });
+
+  const [[trainer]] = await pool.query('SELECT id, employee_id FROM trainers WHERE id = ?', [id]);
+  if (!trainer) return res.status(404).json({ error: 'Trainer not found' });
+
+  const updates = [];
+  const params = [];
+  if (name) { updates.push('name = ?'); params.push(String(name).trim()); }
+  if (email !== undefined) { updates.push('email = ?'); params.push(email ? String(email).toLowerCase().trim() : null); }
+  if (phone !== undefined) { updates.push('phone = ?'); params.push(phone ? String(phone).trim() : null); }
+  if (status && ['approved', 'pending', 'rejected'].includes(status)) { updates.push('status = ?'); params.push(status); }
+  if (password) {
+    if (String(password).length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
+    updates.push('password_hash = ?, password_changed_at = NOW()');
+    params.push(await bcrypt.hash(String(password), 10));
+  }
+  if (updates.length === 0) {
+    return res.status(400).json({ error: 'No fields to update' });
+  }
+  params.push(id);
+
+  try {
+    await pool.query(`UPDATE trainers SET ${updates.join(', ')} WHERE id = ?`, params);
+    await logActivity({ actorType: 'owner', actorId: req.user.id, action: 'update_trainer', entityType: 'trainer', entityId: id, details: { name, email, phone, status, passwordChanged: !!password } });
+    const [[updated]] = await pool.query(
+      'SELECT id, employee_id, name, email, phone, status, is_verified, created_at FROM trainers WHERE id = ?',
+      [id]
+    );
+    res.json({ message: 'Trainer updated', trainer: updated });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Employee ID or email already exists' });
+    }
+    throw err;
+  }
+}));
+
 // Owner can create a trainer account directly.
 router.post('/trainers', asyncHandler(async (req, res) => {
   const { employeeId, name, email, phone, password, status } = req.body || {};
