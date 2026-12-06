@@ -37,6 +37,9 @@ router.get('/stats', asyncHandler(async (req, res) => {
   const [[pending]] = await pool.query(`
     SELECT COUNT(*) AS pendingRenewals FROM customers WHERE status IN ('Expiring Soon', 'Expired')
   `);
+  const [[due]] = await pool.query(`
+    SELECT COUNT(*) AS pendingPayments FROM customers WHERE balance_due > 0
+  `);
   const [[counts]] = await pool.query(`
     SELECT
       (SELECT COUNT(*) FROM customers) AS totalCustomers,
@@ -44,7 +47,7 @@ router.get('/stats', asyncHandler(async (req, res) => {
       (SELECT COUNT(*) FROM trainers WHERE status='approved') AS approvedTrainers,
       (SELECT COUNT(*) FROM trainers WHERE status='pending') AS pendingTrainers
   `);
-  res.json({ ...totals, ...pending, ...counts });
+  res.json({ ...totals, ...pending, ...due, ...counts });
 }));
 
 router.get('/transactions', asyncHandler(async (req, res) => {

@@ -390,10 +390,6 @@
         <td>${esc(String(c.end_date).slice(0,10))}</td>
         <td>${badge(c.status)}${Number(c.balance_due || 0) > 0 ? ` <span class="badge badge-expired" style="font-size:.7rem;margin-left:.3rem;">Due ₹${Number(c.balance_due).toLocaleString('en-IN')}</span>` : ''}</td>
         <td><div class="actions">
-          <button class="btn btn-primary btn-sm" data-owner-view="${c.id}">View</button>
-          <button class="btn btn-ghost btn-sm" data-owner-pay="${c.id}" data-name="${esc(c.full_name)}" data-due="${Number(c.balance_due || 0)}">Pay</button>
-          <button class="btn btn-ghost btn-sm" data-owner-renew="${c.id}" data-name="${esc(c.full_name)}">Renew</button>
-          <button class="btn btn-ghost btn-sm" data-owner-progress="${c.id}" data-name="${esc(c.full_name)}">Progress</button>
           <button class="btn btn-ghost btn-sm" data-owner-edit="${c.id}">Edit</button>
           <button class="btn btn-ghost btn-sm" data-owner-del="${c.id}" style="color:#ff9aa2;">Delete</button>
         </div></td>
@@ -409,55 +405,13 @@
     document.getElementById('customerForm').addEventListener('submit', saveCustomer);
     document.getElementById('customerTableBody').addEventListener('click', onTableClick);
     document.getElementById('ownerCustomerTableBody').addEventListener('click', async (e) => {
-      const view = e.target.closest('[data-owner-view]');
-      const pay = e.target.closest('[data-owner-pay]');
-      const renew = e.target.closest('[data-owner-renew]');
       const del = e.target.closest('[data-owner-del]');
       const edit = e.target.closest('[data-owner-edit]');
-      const progress = e.target.closest('[data-owner-progress]');
-      if (view) {
-        const c = ownerCustomers.find(x => String(x.id) === view.dataset.ownerView);
-        if (c) openDetails(c);
-        return;
-      }
-      if (pay) {
-        const c = ownerCustomers.find(x => String(x.id) === pay.dataset.ownerPay);
-        if (c) {
-          const amount = prompt(`Enter payment amount for ${c.name} (balance due: ₹${pay.dataset.due}):`);
-          if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) return;
-          try {
-            await API.post(`/api/owner/customers/${c.id}/payment`, { amount: Number(amount), paymentType: 'Other', notes: 'Partial payment via dashboard' });
-            window.UI.toast('Payment recorded');
-            await loadOwnerCustomers();
-            await loadStatsSafe();
-          } catch (err) { window.UI.toast(err.message, true); }
-        }
-        return;
-      }
-      if (renew) {
-        const c = ownerCustomers.find(x => String(x.id) === renew.dataset.ownerRenew);
-        if (c) {
-          const pkgId = prompt(`Enter package ID for renewal for ${c.name}:`);
-          if (!pkgId || isNaN(Number(pkgId))) return;
-          const amount = prompt(`Enter amount paid (₹):`);
-          if (!amount || isNaN(Number(amount))) return;
-          try {
-            await API.post(`/api/owner/customers/${c.id}/renewal`, { packageId: Number(pkgId), amountPaid: Number(amount), paymentType: 'Renewal' });
-            window.UI.toast('Membership renewed');
-            await loadOwnerCustomers();
-            await loadStatsSafe();
-          } catch (err) { window.UI.toast(err.message, true); }
-        }
-        return;
-      }
-      if (del) {
-        openProgress(progress.dataset.ownerProgress, progress.dataset.name);
-        return;
-      }
       if (del) {
         if (!confirm('Delete this client?')) return;
         try { await API.del('/api/owner/customers/' + del.dataset.ownerDel); window.UI.toast('Client deleted'); await loadOwnerCustomers(); await loadStatsSafe(); }
         catch (err) { window.UI.toast(err.message, true); }
+        return;
       }
       if (edit) {
         try {

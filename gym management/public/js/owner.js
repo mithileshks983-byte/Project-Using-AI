@@ -5,10 +5,9 @@
   async function loadStats() {
     const d = await API.get('/api/owner/stats');
     document.getElementById('ownerStats').innerHTML = [
-      ['Total Revenue', money(d.totalRevenue), 'All-time collected payments'],
-      ['Monthly Income', money(d.monthlyIncome), 'Current calendar month'],
-      ['Pending Renewals', Number(d.pendingRenewals || 0), 'Expiring soon or expired'],
-      ['Active Members', Number(d.activeMembers || 0), `${Number(d.totalCustomers||0)} total clients`]
+      ['Active Members', Number(d.activeMembers || 0), `${Number(d.totalCustomers||0)} total clients`],
+      ['Pending Payments', Number(d.pendingPayments || 0), 'Clients with balance due'],
+      ['Pending Renewals', Number(d.pendingRenewals || 0), 'Expiring soon or expired memberships']
     ].map(([label, value, sub]) => `
       <div class="stat-card glass"><div class="stat-label">${label}</div><div class="stat-value">${esc(String(value))}</div><div class="stat-sub">${esc(sub)}</div></div>
     `).join('');
