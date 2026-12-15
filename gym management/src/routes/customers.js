@@ -1,9 +1,7 @@
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const express = require('express');
 const multer = require('multer');
 const pool = require('../config/db');
+const photoStorage = require('../services/photoStorage');
 const { authenticate, requireStaff, asyncHandler } = require('../middleware/auth');
 const {
   todayInTz,
@@ -24,33 +22,11 @@ const {
 
 const router = express.Router();
 
-const PUBLIC_DIR = path.join(__dirname, '..', '..', 'public');
-const UPLOAD_DIR = path.join(PUBLIC_DIR, 'uploads', 'customers');
-const UPLOAD_URL_PREFIX = '/uploads/customers/';
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
-
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const MIME_EXTENSIONS = {
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/gif': '.gif'
-};
-
-const storage = multer.diskStorage({
-  destination(req, file, cb) {
-    cb(null, UPLOAD_DIR);
-  },
-  filename(req, file, cb) {
-    const ext = MIME_EXTENSIONS[file.mimetype] || '.jpg';
-    cb(null, `customer-${Date.now()}-${crypto.randomBytes(5).toString('hex')}${ext}`);
-  }
-});
+const MIME_EXTENSIONS = photoStorage.MIME_EXTENSIONS;
 
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: { fileSize: MAX_PHOTO_BYTES, files: 1 },
   fileFilter(req, file, cb) {
     if (!MIME_EXTENSIONS[file.mimetype]) {
@@ -90,28 +66,9 @@ function isTruthyFlag(value) {
   return ['true', '1', 'on', 'yes'].includes(String(value ?? '').trim().toLowerCase());
 }
 
-function photoUrlFor(file) {
-  return `${UPLOAD_URL_PREFIX}${file.filename}`;
-}
-
-async function removeFileQuietly(filePath) {
-  if (!filePath) return;
-  try {
-    await fs.promises.unlink(filePath);
-  } catch (err) {
-    if (err.code !== 'ENOENT') console.error('[uploads] Could not remove temp file:', err.message);
-  }
-}
-
 async function removePhotoByPath(photoPath) {
-  if (!photoPath || typeof photoPath !== 'string' || !photoPath.startsWith(UPLOAD_URL_PREFIX)) {
-    return;
-  }
-  const relative = photoPath.slice(1); // strip leading slash
-  const resolved = path.resolve(PUBLIC_DIR, relative);
-  const root = path.resolve(UPLOAD_DIR) + path.sep;
-  if (!resolved.startsWith(root) || path.basename(resolved) === '.gitkeep') return;
-  await removeFileQuietly(resolved);
+  if (!photoPath || typeof photoPath !== 'string') return;
+  await photoStorage.removePhotoByPath(photoPath);
 }
 
 function serializeCustomer(row, today = todayInTz()) {
@@ -144,17 +101,17 @@ function serializeCustomer(row, today = todayInTz()) {
 }
 
 async function loadCustomerRow(id, db = pool) {
-  const [rows] = await db.query(`${CUSTOMER_SELECT} WHERE c.id = ? LIMIT 1`, [id]);
+  const { rows } = await db.query(`${CUSTOMER_SELECT} WHERE c.id = $1 LIMIT 1`, [id]);
   return rows[0] || null;
 }
 
 /** Fetch a client and enforce trainer ownership. Trainers never see other trainers' clients. */
 async function findScopedCustomer(id, user) {
-  const [rows] = await pool.query(
+  const { rows } = await pool.query(
     `SELECT c.*, p.name AS package_name, p.duration_days, p.price AS package_price
      FROM customers c
      JOIN packages p ON p.id = c.package_id
-     WHERE c.id = ? LIMIT 1`,
+     WHERE c.id = $1 LIMIT 1`,
     [id]
   );
   const customer = rows[0];
@@ -200,8 +157,8 @@ async function validateCustomerPayload(raw, { existing = null, user }) {
 
   const packageId = toPositiveInt(pick('package_id'));
   if (!packageId) throw httpError(400, 'Choose a membership package.');
-  const [packageRows] = await pool.query(
-    'SELECT id, name, duration_days, price FROM packages WHERE id = ? AND is_active = 1 LIMIT 1',
+  const { rows: packageRows } = await pool.query(
+    'SELECT id, name, duration_days, price FROM packages WHERE id = $1 AND is_active = 1 LIMIT 1',
     [packageId]
   );
   const pkg = packageRows[0];
@@ -236,8 +193,8 @@ async function validateCustomerPayload(raw, { existing = null, user }) {
         ? Number(existing.trainer_id)
         : null;
     if (!requestedTrainer) throw httpError(400, 'Assign this client to a trainer.');
-    const [trainerRows] = await pool.query(
-      'SELECT id, status FROM trainers WHERE id = ? LIMIT 1',
+    const { rows: trainerRows } = await pool.query(
+      'SELECT id, status FROM trainers WHERE id = $1 LIMIT 1',
       [requestedTrainer]
     );
     const trainer = trainerRows[0];
@@ -281,36 +238,38 @@ async function validateCustomerPayload(raw, { existing = null, user }) {
 function buildFilters(query, user) {
   const where = [];
   const params = [];
+  const add = (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
 
   if (user.role === 'trainer') {
-    where.push('c.trainer_id = ?');
-    params.push(Number(user.id));
+    where.push(`c.trainer_id = ${add(Number(user.id))}`);
   } else {
     const trainerId = toPositiveInt(query.trainer_id);
     if (trainerId) {
-      where.push('c.trainer_id = ?');
-      params.push(trainerId);
+      where.push(`c.trainer_id = ${add(trainerId)}`);
     }
   }
 
   const status = typeof query.status === 'string' ? query.status.trim() : '';
   if (['Active', 'Expiring Soon', 'Expired'].includes(status)) {
-    where.push('c.status = ?');
-    params.push(status);
+    where.push(`c.status = ${add(status)}`);
   }
 
   const packageId = toPositiveInt(query.package_id);
   if (packageId) {
-    where.push('c.package_id = ?');
-    params.push(packageId);
+    where.push(`c.package_id = ${add(packageId)}`);
   }
 
   const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : '';
   if (search) {
     const likeRaw = `%${escapeLike(search)}%`;
     const likePhone = `%${escapeLike(normalizePhone(search))}%`;
-    where.push('(c.full_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)');
-    params.push(likeRaw, likeRaw, likePhone);
+    const p1 = add(likeRaw);
+    const p2 = add(likeRaw);
+    const p3 = add(likePhone);
+    where.push(`(c.full_name ILIKE ${p1} OR c.email ILIKE ${p2} OR c.phone ILIKE ${p3})`);
   }
 
   return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
@@ -322,7 +281,7 @@ async function listCustomers(req, res) {
   await refreshCustomerStatuses(pool, today);
 
   const { whereSql, params } = buildFilters(req.query, req.user);
-  const [rows] = await pool.query(
+  const { rows } = await pool.query(
     `${CUSTOMER_SELECT} ${whereSql} ORDER BY c.created_at DESC, c.id DESC`,
     params
   );
@@ -347,13 +306,13 @@ router.get(
     const today = todayInTz();
     const row = await loadCustomerRow(existing.id);
 
-    const [transactions] = await pool.query(
+    const { rows: transactions } = await pool.query(
       `SELECT tr.id, tr.amount, tr.payment_date, tr.payment_type, tr.notes,
               p.name AS package_name, t.name AS trainer_name
        FROM transactions tr
        JOIN packages p ON p.id = tr.package_id
        JOIN trainers t ON t.id = tr.trainer_id
-       WHERE tr.customer_id = ?
+       WHERE tr.customer_id = $1
        ORDER BY tr.payment_date DESC, tr.id DESC`,
       [id]
     );
@@ -370,21 +329,23 @@ router.post(
   '/',
   upload.single('photo'),
   asyncHandler(async (req, res) => {
-    let savedFile = req.file;
-    let connection;
+    let saved = null;
+    let client;
 
     try {
       const data = await validateCustomerPayload(req.body || {}, { existing: null, user: req.user });
-      const photoPath = savedFile ? photoUrlFor(savedFile) : null;
+      if (req.file) saved = await photoStorage.savePhoto(req.file);
+      const photoPath = saved ? saved.photoPath : null;
 
-      connection = await pool.getConnection();
-      await connection.beginTransaction();
+      client = await pool.connect();
+      await client.query('BEGIN');
 
-      const [result] = await connection.query(
+      const { rows: inserted } = await client.query(
         `INSERT INTO customers
           (trainer_id, full_name, age, gender, phone, email, photo_path, password_hash,
            package_id, start_date, end_date, amount_paid, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9::date, $10::date, $11, $12)
+         RETURNING id`,
         [
           data.trainer_id,
           data.full_name,
@@ -400,21 +361,21 @@ router.post(
           data.status
         ]
       );
-      const customerId = result.insertId;
+      const customerId = inserted[0].id;
 
       if (data.amount_paid > 0) {
-        await connection.query(
+        await client.query(
           `INSERT INTO transactions
             (customer_id, trainer_id, package_id, amount, payment_type, notes)
-           VALUES (?, ?, ?, ?, 'New', ?)`,
+           VALUES ($1, $2, $3, $4, 'New', $5)`,
           [customerId, data.trainer_id, data.package_id, data.amount_paid, 'Initial membership payment']
         );
       }
 
-      await connection.commit();
-      connection.release();
-      connection = null;
-      savedFile = null; // file is now owned by the customer record
+      await client.query('COMMIT');
+      client.release();
+      client = null;
+      saved = null; // photo is now owned by the customer record
 
       const row = await loadCustomerRow(customerId);
       return res.status(201).json({
@@ -422,15 +383,15 @@ router.post(
         customer: serializeCustomer(row)
       });
     } catch (err) {
-      if (connection) {
+      if (client) {
         try {
-          await connection.rollback();
+          await client.query('ROLLBACK');
         } catch {
           /* ignore rollback failure */
         }
-        connection.release();
+        client.release();
       }
-      if (savedFile) await removeFileQuietly(savedFile.path);
+      if (saved) await photoStorage.removePhotoByPath(saved.photoPath);
       throw err;
     }
   })
@@ -438,8 +399,8 @@ router.post(
 
 async function updateCustomer(req, res) {
   const id = parseId(req.params.id);
-  let savedFile = req.file;
-  let connection;
+  let saved = null;
+  let client;
 
   try {
     if (!id) throw httpError(400, 'Invalid client id.');
@@ -451,39 +412,44 @@ async function updateCustomer(req, res) {
     const removePhoto = isTruthyFlag(req.body?.remove_photo);
     const oldPhotoPath = existing.photo_path || null;
     let newPhotoPath = oldPhotoPath;
-    if (savedFile) newPhotoPath = photoUrlFor(savedFile);
-    else if (removePhoto) newPhotoPath = null;
+    if (req.file) {
+      saved = await photoStorage.savePhoto(req.file);
+      newPhotoPath = saved.photoPath;
+    } else if (removePhoto) {
+      newPhotoPath = null;
+    }
 
     const photoToDelete = oldPhotoPath && oldPhotoPath !== newPhotoPath ? oldPhotoPath : null;
 
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
+    client = await pool.connect();
+    await client.query('BEGIN');
 
+    const params = [
+      data.trainer_id,
+      data.full_name,
+      data.age,
+      data.gender,
+      data.phone,
+      data.email,
+      newPhotoPath,
+      data.package_id,
+      data.start_date,
+      data.end_date,
+      data.amount_paid,
+      data.status
+    ];
     const flagResetSql = endChanged
       ? ', last_expiry_soon_notified_at = NULL, last_expiry_day_notified_at = NULL'
       : '';
+    params.push(id);
 
-    await connection.query(
+    await client.query(
       `UPDATE customers
-       SET trainer_id = ?, full_name = ?, age = ?, gender = ?, phone = ?, email = ?,
-           photo_path = ?, package_id = ?, start_date = ?, end_date = ?,
-           amount_paid = ?, status = ?${flagResetSql}
-       WHERE id = ?`,
-      [
-        data.trainer_id,
-        data.full_name,
-        data.age,
-        data.gender,
-        data.phone,
-        data.email,
-        newPhotoPath,
-        data.package_id,
-        data.start_date,
-        data.end_date,
-        data.amount_paid,
-        data.status,
-        id
-      ]
+       SET trainer_id = $1, full_name = $2, age = $3, gender = $4, phone = $5, email = $6,
+           photo_path = $7, package_id = $8, start_date = $9::date, end_date = $10::date,
+           amount_paid = $11, status = $12${flagResetSql}
+       WHERE id = $13`,
+      params
     );
 
     // Keep the revenue ledger in sync with edits to the amount paid.
@@ -507,18 +473,18 @@ async function updateCustomer(req, res) {
         notes = 'Payment correction via client update';
       }
 
-      await connection.query(
+      await client.query(
         `INSERT INTO transactions
           (customer_id, trainer_id, package_id, amount, payment_type, notes)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+         VALUES ($1, $2, $3, $4, $5, $6)`,
         [id, data.trainer_id, data.package_id, delta, paymentType, notes]
       );
     }
 
-    await connection.commit();
-    connection.release();
-    connection = null;
-    savedFile = null; // new file is now referenced by the client record
+    await client.query('COMMIT');
+    client.release();
+    client = null;
+    saved = null; // new photo is now referenced by the client record
 
     if (photoToDelete) await removePhotoByPath(photoToDelete);
 
@@ -528,15 +494,15 @@ async function updateCustomer(req, res) {
       customer: serializeCustomer(row)
     });
   } catch (err) {
-    if (connection) {
+    if (client) {
       try {
-        await connection.rollback();
+        await client.query('ROLLBACK');
       } catch {
         /* ignore rollback failure */
       }
-      connection.release();
+      client.release();
     }
-    if (savedFile) await removeFileQuietly(savedFile.path);
+    if (saved) await photoStorage.removePhotoByPath(saved.photoPath);
     throw err;
   }
 }
@@ -553,7 +519,7 @@ router.delete(
     if (!id) throw httpError(400, 'Invalid client id.');
 
     const existing = await findScopedCustomer(id, req.user);
-    await pool.query('DELETE FROM customers WHERE id = ?', [id]);
+    await pool.query('DELETE FROM customers WHERE id = $1', [id]);
 
     if (existing.photo_path) await removePhotoByPath(existing.photo_path);
 

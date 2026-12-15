@@ -21,7 +21,7 @@ async function processReminders(rows, daysBefore, flagColumn, today) {
 
     // Mark the attempt for today. This keeps the job idempotent when the
     // server restarts, the startup catch-up runs, or an external cron fires.
-    await pool.query(`UPDATE customers SET ${flagColumn} = ? WHERE id = ?`, [today, row.id]);
+    await pool.query(`UPDATE customers SET ${flagColumn} = $1::date WHERE id = $2`, [today, row.id]);
 
     results.push({
       customerId: row.id,
@@ -51,22 +51,22 @@ async function runExpiryJob(options = {}) {
   const statusesUpdated = await refreshCustomerStatuses(pool, today);
 
   const soonDate = addDays(today, 5);
-  const [soonRows] = await pool.query(
+  const { rows: soonRows } = await pool.query(
     `SELECT c.id, c.full_name, c.email, c.phone, c.end_date, p.name AS package_name
      FROM customers c
      JOIN packages p ON p.id = c.package_id
-     WHERE c.end_date = ?
-       AND (c.last_expiry_soon_notified_at IS NULL OR c.last_expiry_soon_notified_at <> ?)
+     WHERE c.end_date = $1::date
+       AND (c.last_expiry_soon_notified_at IS NULL OR c.last_expiry_soon_notified_at <> $2::date)
      ORDER BY c.id ASC`,
     [soonDate, today]
   );
 
-  const [expiryRows] = await pool.query(
+  const { rows: expiryRows } = await pool.query(
     `SELECT c.id, c.full_name, c.email, c.phone, c.end_date, p.name AS package_name
      FROM customers c
      JOIN packages p ON p.id = c.package_id
-     WHERE c.end_date = ?
-       AND (c.last_expiry_day_notified_at IS NULL OR c.last_expiry_day_notified_at <> ?)
+     WHERE c.end_date = $1::date
+       AND (c.last_expiry_day_notified_at IS NULL OR c.last_expiry_day_notified_at <> $2::date)
      ORDER BY c.id ASC`,
     [today, today]
   );
@@ -95,9 +95,10 @@ async function runExpiryJob(options = {}) {
   };
 }
 
-/** Schedule the job for 00:00 every day in APP_TIMEZONE. */
+/** Schedule the job for 00:00 every day in APP_TIMEZONE (skipped on serverless hosts). */
 function startExpiryJob() {
   if (scheduledTask) return scheduledTask;
+  if (process.env.VERCEL) return null;
   const timezone = process.env.APP_TIMEZONE || 'Asia/Kolkata';
 
   scheduledTask = cron.schedule(

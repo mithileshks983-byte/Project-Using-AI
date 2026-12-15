@@ -8,7 +8,7 @@ const router = express.Router();
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT id, name, duration_days, price, description
        FROM packages
        WHERE is_active = 1

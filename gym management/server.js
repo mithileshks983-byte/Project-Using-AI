@@ -1,6 +1,7 @@
 require('dotenv').config();
 
 const crypto = require('crypto');
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -17,11 +18,16 @@ const aiRoutes = require('./src/routes/ai');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
-const PUBLIC_DIR = path.join(__dirname, 'public');
+const PUBLIC_DIR =
+  [
+    path.join(__dirname, 'public'),
+    path.join(process.cwd(), 'public'),
+    path.join(__dirname, '..', 'public')
+  ].find((dir) => fs.existsSync(path.join(dir, 'index.html'))) || path.join(__dirname, 'public');
 const isProduction = process.env.NODE_ENV === 'production';
 
 app.disable('x-powered-by');
-if (isProduction) app.set('trust proxy', 1);
+app.set('trust proxy', 1);
 
 // ── Security headers & CORS ──────────────────────────────────
 app.use(
@@ -33,8 +39,8 @@ app.use(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-        imgSrc: ["'self'", 'data:', 'blob:'],
-        connectSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://*.supabase.co'],
+        connectSrc: ["'self'", 'https://*.supabase.co'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -42,7 +48,8 @@ app.use(
         upgradeInsecureRequests: isProduction ? [] : null
       }
     },
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
   })
 );
 
@@ -101,8 +108,8 @@ app.get('/api/health', async (req, res) => {
 
 app.get('/api/public/stats', async (req, res, next) => {
   try {
-    const [[members]] = await pool.query('SELECT COUNT(*) AS total FROM customers');
-    const [[trainers]] = await pool.query(
+    const { rows: [members] } = await pool.query('SELECT COUNT(*) AS total FROM customers');
+    const { rows: [trainers] } = await pool.query(
       "SELECT COUNT(*) AS total FROM trainers WHERE status = 'approved'"
     );
     return res.json({
@@ -115,18 +122,26 @@ app.get('/api/public/stats', async (req, res, next) => {
   }
 });
 
-// Optional external scheduler hook (cron-job.org, GitHub Actions, etc.).
-// The in-process 00:00 cron job always runs; this endpoint is for hosts that sleep.
+function timingSafeEqualText(a, b) {
+  const left = Buffer.from(String(a || ''));
+  const right = Buffer.from(String(b || ''));
+  if (!left.length || left.length !== right.length) return false;
+  return crypto.timingSafeEqual(left, right);
+}
+
+// External scheduler hook (Vercel Cron sends Authorization: Bearer <CRON_SECRET>;
+// cron-job.org / GitHub Actions can use ?key= or x-cron-key). On long-running
+// hosts the in-process 00:00 cron job also runs daily.
 app.all('/api/cron/expiry', async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret) return res.status(503).json({ error: 'CRON_SECRET is not configured.' });
 
-  const provided = String(req.get('x-cron-key') || req.query.key || '');
-  const expected = String(secret);
-  const valid =
-    provided.length === expected.length &&
-    crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(expected));
-  if (!valid) return res.status(401).json({ error: 'Unauthorized.' });
+  const authHeader = String(req.get('authorization') || '');
+  const bearer = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+  const provided = String(req.get('x-cron-key') || req.query.key || bearer || '');
+  if (!timingSafeEqualText(provided, secret)) {
+    return res.status(401).json({ error: 'Unauthorized.' });
+  }
 
   try {
     const result = await runExpiryJob();
@@ -192,15 +207,23 @@ app.use((err, req, res, next) => {
   } else if (err.type === 'entity.too.large') {
     status = 413;
     message = 'Request body is too large.';
-  } else if (err.code === 'ER_DUP_ENTRY') {
+  } else if (err.code === '23505' || err.code === 'ER_DUP_ENTRY') {
     status = 409;
     message = 'A record with those details already exists.';
+  } else if (err.code === '23503' || err.code === 'ER_NO_REFERENCED_ROW_2') {
+    if (err.code === '23503' && /still referenced/i.test(String(err.detail || ''))) {
+      status = 409;
+      message = 'This record is still in use and cannot be deleted.';
+    } else {
+      status = 400;
+      message = 'A related record does not exist.';
+    }
+  } else if (err.code === '23502' || err.code === '23514' || err.code === '22001' || err.code === '22P02') {
+    status = 400;
+    message = 'One of the values is invalid, too long or out of range.';
   } else if (err.code === 'ER_DATA_TOO_LONG' || err.code === 'ER_WARN_DATA_OUT_OF_RANGE') {
     status = 400;
     message = 'One of the values is too long or out of range.';
-  } else if (err.code === 'ER_NO_REFERENCED_ROW_2') {
-    status = 400;
-    message = 'A related record does not exist.';
   } else if (err.code === 'ER_ROW_IS_REFERENCED_2') {
     status = 409;
     message = 'This record is still in use and cannot be deleted.';
@@ -217,7 +240,7 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ── Startup ──────────────────────────────────────────────────
+// ── Startup (long-running hosts) ─────────────────────────────
 function validateConfig() {
   const secret = process.env.JWT_SECRET || '';
   if (isProduction) {
@@ -225,8 +248,14 @@ function validateConfig() {
       console.error('[config] JWT_SECRET must be set to a unique value of at least 32 characters in production.');
       process.exit(1);
     }
-    if (!process.env.DB_PASSWORD || process.env.DB_PASSWORD === 'your_mysql_password') {
-      console.error('[config] Set real DB_PASSWORD credentials in .env before starting in production.');
+    const hasDatabase = Boolean(
+      process.env.DATABASE_URL ||
+        process.env.POSTGRES_URL ||
+        process.env.SUPABASE_DB_URL ||
+        process.env.DB_HOST
+    );
+    if (!hasDatabase) {
+      console.error('[config] Set DATABASE_URL (Supabase PostgreSQL connection string) before starting in production.');
       process.exit(1);
     }
   } else if (!secret || secret === DEV_SECRET) {
@@ -240,18 +269,20 @@ function start() {
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`365 FITNESS server running at http://localhost:${PORT}`);
     console.log(`[cron] Timezone: ${process.env.APP_TIMEZONE || 'Asia/Kolkata'}`);
-    startExpiryJob();
+    if (!process.env.VERCEL) {
+      startExpiryJob();
 
-    // Catch-up run: if the server was offline at 00:00, process today's
-    // statuses/reminders now. Notification date columns keep this idempotent.
-    runExpiryJob()
-      .then((result) => {
-        console.log(
-          `[expiry] Startup check (${result.date}): ${result.statusesUpdated} status row(s) refreshed, ` +
-            `${result.expiringSoon.found} five-day reminder(s), ${result.expiresToday.found} expiry-day reminder(s).`
-        );
-      })
-      .catch((err) => console.error('[expiry] Startup check failed:', err.message));
+      // Catch-up run: if the server was offline at 00:00, process today's
+      // statuses/reminders now. Notification date columns keep this idempotent.
+      runExpiryJob()
+        .then((result) => {
+          console.log(
+            `[expiry] Startup check (${result.date}): ${result.statusesUpdated} status row(s) refreshed, ` +
+              `${result.expiringSoon.found} five-day reminder(s), ${result.expiresToday.found} expiry-day reminder(s).`
+          );
+        })
+        .catch((err) => console.error('[expiry] Startup check failed:', err.message));
+    }
   });
 
   const shutdown = (signal) => {

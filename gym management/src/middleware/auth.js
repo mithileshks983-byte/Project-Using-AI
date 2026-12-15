@@ -22,7 +22,7 @@ function extractBearerToken(req) {
 }
 
 /**
- * Verify a JWT and load the current Owner/Trainer from MySQL.
+ * Verify a JWT and load the current Owner/Trainer from PostgreSQL.
  * Customer tokens are never issued and are rejected here.
  */
 async function authenticate(req, res, next) {
@@ -44,9 +44,9 @@ async function authenticate(req, res, next) {
 
   try {
     if (payload.role === 'owner') {
-      const [rows] = await pool.query(
-        'SELECT id, name, email FROM owners WHERE id = ? LIMIT 1',
-        [payload.id]
+      const { rows } = await pool.query(
+        'SELECT id, name, email FROM owners WHERE id = $1 LIMIT 1',
+        [Number(payload.id)]
       );
       if (!rows.length) {
         return res.status(401).json({ error: 'Account no longer exists.' });
@@ -55,10 +55,10 @@ async function authenticate(req, res, next) {
       return next();
     }
 
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT id, employee_id, name, email, phone, status, is_verified
-       FROM trainers WHERE id = ? LIMIT 1`,
-      [payload.id]
+       FROM trainers WHERE id = $1 LIMIT 1`,
+      [Number(payload.id)]
     );
     if (!rows.length) {
       return res.status(401).json({ error: 'Account no longer exists.' });

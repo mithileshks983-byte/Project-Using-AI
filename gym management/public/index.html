@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#06090a">
-  <meta name="description" content="365 FITNESS — an AI-powered gym in Bengaluru. Expert coaching, smart workout and diet plans, and 365 days of dedication.">
-  <title>365 FITNESS — AI-Powered Gym Management</title>
+  <meta name="description" content="365 FITNESS — AI-powered gym in Bengaluru. Expert coaching, smart workout and diet plans, 365 days of dedication.">
+  <title>365 FITNESS — AI-Powered Gym</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,6 +56,7 @@
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M17.9 17.9A10.5 10.5 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.1-5.9M9.9 4.2A9.5 9.5 0 0 1 12 4c7 0 11 7 11 7a19.8 19.8 0 0 1-3.2 4.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></symbol>
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7z"/><path d="M5 19h14"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
     <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-2.9 7-7 0-3-1.5-5.5-4-7.5.2 2-.6 3.5-2 4.5.3-3.5-1.2-7-5-10 .3 3.5-3 6.5-3 11 0 5.5 3.2 9 7 9z"/><path d="M12 18c1.7 0 3-1.2 3-2.8 0-1.4-.9-2.3-2-3.2-.1.8-.5 1.4-1 1.8-.4-.9-1-1.7-2-2.4.1 1.5-1 2.8-1 3.8 0 1.6 1.3 2.8 3 2.8z"/></symbol>
@@ -70,10 +71,17 @@
 
   <!-- Ambient background -->
   <div class="bg-layer" aria-hidden="true">
+    <div class="bg-aurora"></div>
     <div class="bg-grid"></div>
+    <div class="bg-beam"></div>
     <div class="orb orb-lime"></div>
     <div class="orb orb-cyan"></div>
     <div class="orb orb-magenta"></div>
+    <div class="orb orb-amber"></div>
+    <div class="bg-sparkles">
+      <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+    </div>
+    <div class="bg-rings"><span></span><span></span><span></span></div>
   </div>
 
   <!-- ══════════════════════════════════════════════════════════
@@ -124,8 +132,8 @@
             </h1>
 
             <p class="hero-lead reveal delay-2">
-              No shortcuts. No excuses. Just you, the iron, and a plan built around your life.
-              <strong>365 FITNESS</strong> blends expert coaching with AI-crafted workouts, nutrition and progress tracking — so every visit moves you closer to your strongest self.
+              No shortcuts. Just you, the iron, and a plan built around your life.
+              <strong>365 FITNESS</strong> pairs expert coaching with AI-crafted workouts and nutrition.
             </p>
 
             <div class="hero-cta reveal delay-3">
@@ -164,7 +172,7 @@
                 <span class="float-icon lime"><svg class="icon"><use href="#i-sparkles"></use></svg></span>
                 <div>
                   <span class="float-title">AI Coach</span>
-                  <span class="float-sub">Workout + diet in seconds</span>
+                  <span class="float-sub">Workout + diet</span>
                 </div>
               </div>
 
@@ -172,7 +180,7 @@
                 <span class="float-icon magenta"><svg class="icon"><use href="#i-flame"></use></svg></span>
                 <div>
                   <span class="float-title">365 Days Open</span>
-                  <span class="float-sub">Zero excuses. Every day.</span>
+                  <span class="float-sub">Every single day</span>
                 </div>
               </div>
 
@@ -195,7 +203,7 @@
         </div>
 
         <a href="#stats" class="scroll-cue" aria-label="Scroll to stats">
-          <span>Scroll to explore</span>
+          <span>Scroll</span>
           <span class="scroll-line"></span>
         </a>
       </section>
@@ -241,7 +249,7 @@
               <p class="eyebrow">The 365 Edge</p>
               <h2 class="section-title">MORE THAN A GYM.<br><span class="text-gradient-cyan">YOUR FITNESS HQ.</span></h2>
             </div>
-            <p class="section-lead">Built-in AI tools and a complete management system help our coaches turn your effort into measurable progress.</p>
+            <p class="section-lead">AI tools and a complete management system for coaches and members.</p>
           </div>
 
           <div class="bento-grid">
@@ -251,7 +259,7 @@
                 <span class="bento-num">01</span>
               </div>
               <h3>AI Workout Planner</h3>
-              <p>Tell us your goal, experience, available equipment and injuries. Get a seven-day plan with day-wise exercises, sets, reps and rest — tailored to your body.</p>
+              <p>A seven-day plan built around your goal, gear and injuries — with sets, reps and rest.</p>
               <div class="bento-tags">
                 <span>Goal-based</span><span>Injury-aware</span><span>Downloadable</span>
               </div>
@@ -276,7 +284,7 @@
                 <span class="bento-num">02</span>
               </div>
               <h3>AI Diet Planner</h3>
-              <p>Indian and international meals with macros per plate, allergies filtered and portions matched to your calorie target.</p>
+              <p>Indian and international meals with macros, allergy filters and your calorie target.</p>
               <div class="macro-preview" aria-hidden="true">
                 <div class="macro-row"><span>Protein</span><div class="macro-bar"><i style="--w: 78%"></i></div><b>152 g</b></div>
                 <div class="macro-row"><span>Carbs</span><div class="macro-bar cyan"><i style="--w: 56%"></i></div><b>210 g</b></div>
@@ -290,7 +298,7 @@
                 <span class="bento-num">03</span>
               </div>
               <h3>BMI &amp; Progress</h3>
-              <p>Know your BMI category, get practical advice, then log weekly weight and watch your trend line take shape.</p>
+              <p>Check your BMI category and track weekly weight trends.</p>
               <div class="bmi-preview" aria-hidden="true">
                 <div class="bmi-preview-top"><span>YOUR BMI</span><b>22.4</b></div>
                 <div class="bmi-track"><span class="bmi-marker" style="left: 46%"></span></div>
@@ -302,12 +310,12 @@
               <div class="bento-management-copy">
                 <p class="eyebrow">Owner + Trainer dashboards</p>
                 <h3>ONE COMMAND CENTRE.<br><span class="text-gradient">ZERO CHAOS.</span></h3>
-                <p>Memberships, photos, payments, renewals and expiry reminders — managed by the people who run the floor. Clients are added and updated by Owner and Trainer only; no client login needed.</p>
+                <p>Memberships, photos, payments, renewals and expiry reminders — all in one place.</p>
                 <ul class="management-list">
-                  <li><svg class="icon"><use href="#i-check"></use></svg> Photo upload + live webcam capture at admission</li>
-                  <li><svg class="icon"><use href="#i-check"></use></svg> Automatic status badges: Active, Expiring Soon, Expired</li>
-                  <li><svg class="icon"><use href="#i-check"></use></svg> Daily 00:00 expiry check + 5-day and expiry-day reminders</li>
-                  <li><svg class="icon"><use href="#i-check"></use></svg> Revenue, monthly income and filterable transaction ledger</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Photo upload + live webcam capture</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Auto status: Active, Expiring Soon, Expired</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Daily expiry check + 5-day reminders</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Revenue and transaction ledger</li>
                 </ul>
                 <button type="button" class="btn btn-glass js-open-auth" data-role="owner">
                   <svg class="icon"><use href="#i-lock"></use></svg>
@@ -340,7 +348,7 @@
           <div class="section-head centered reveal">
             <p class="eyebrow">Membership Plans</p>
             <h2 class="section-title">CHOOSE YOUR <span class="text-gradient">365</span>.</h2>
-            <p class="section-lead">Simple plans, no hidden fees. Every membership includes full gym floor access, strength and cardio zones, and guidance from our certified team.</p>
+            <p class="section-lead">Simple plans, no hidden fees. Full gym access and expert guidance included.</p>
           </div>
 
           <div class="plans-grid" id="plansGrid">
@@ -462,7 +470,7 @@
 
           <p class="plans-note reveal">
             <svg class="icon"><use href="#i-info"></use></svg>
-            Memberships are activated at the front desk. Visit us or call <a href="tel:+918088189471">+91 80881 89471</a> to get started.
+            Visit the front desk or call <a href="tel:+918088189471">+91 80881 89471</a> to join.
           </p>
         </div>
       </section>
@@ -475,7 +483,7 @@
               <p class="eyebrow">Find Us</p>
               <h2 class="section-title">YOUR DAILY GRIND<br><span class="text-gradient-cyan">STARTS HERE.</span></h2>
             </div>
-            <p class="section-lead">Walk in, scan the code, or call us — your next session is closer than you think.</p>
+            <p class="section-lead">Walk in, scan the code, or call us.</p>
           </div>
 
           <div class="location-grid">
@@ -500,11 +508,6 @@
                 </a>
               </div>
 
-              <div class="location-quote">
-                <svg class="icon"><use href="#i-flame"></use></svg>
-                <p>“Your only bad workout is the one that didn’t happen.”</p>
-              </div>
-
               <div class="location-actions">
                 <a href="https://maps.app.goo.gl/cXsUwXMPrY3kzMSR8?g_st=ac" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
                   Open in Google Maps
@@ -523,7 +526,7 @@
                 <span class="qr-corner tl"></span><span class="qr-corner tr"></span><span class="qr-corner bl"></span><span class="qr-corner br"></span>
               </div>
               <h3>Scan to navigate</h3>
-              <p>Open your phone camera and scan this code to launch Google Maps directions to 365 FITNESS.</p>
+              <p>Scan with your phone camera for Google Maps directions.</p>
               <div class="qr-meta"><span class="badge badge-active"><span class="badge-dot"></span>Open 365 days a year</span></div>
               <span class="qr-url">maps.app.goo.gl/cXsUwXMPrY3kzMSR8</span>
             </div>
@@ -542,7 +545,7 @@
             <span class="brand-text">FITNESS</span>
           </a>
           <p class="footer-tagline">365 Days of Dedication.</p>
-          <p class="footer-copy">More than a gym — a smarter, stronger place to show up for yourself every single day.</p>
+          <p class="footer-copy">Stronger every day.</p>
         </div>
         <div class="footer-col">
           <h4>Explore</h4>
@@ -560,8 +563,7 @@
       </div>
       <div class="container footer-bottom">
         <p>&copy; <span id="yearNow">2026</span> 365 FITNESS. All rights reserved.</p>
-        <p class="footer-quote">“Push yourself, because no one else is going to do it for you.”</p>
-        <p class="footer-note">Owner &amp; Trainer access only · Clients are managed at the front desk.</p>
+        <p class="footer-note">Owner &amp; Trainer access only.</p>
       </div>
     </footer>
   </div>
@@ -612,6 +614,9 @@
           <button type="button" class="dash-nav-btn" data-tab="trainers">
             <svg class="icon"><use href="#i-shield"></use></svg><span>Trainers</span>
           </button>
+          <button type="button" class="dash-nav-btn" data-tab="owners">
+            <svg class="icon"><use href="#i-crown"></use></svg><span>Owners</span>
+          </button>
           <button type="button" class="dash-nav-btn" data-tab="transactions">
             <svg class="icon"><use href="#i-receipt"></use></svg><span>Transactions</span>
           </button>
@@ -635,7 +640,7 @@
         <div class="side-promo">
           <span class="side-promo-icon"><svg class="icon"><use href="#i-brain"></use></svg></span>
           <b>365 AI Coach</b>
-          <p>Workout, diet and BMI tools are ready when you are.</p>
+          <p>Workout, diet and BMI tools.</p>
           <button type="button" class="btn btn-primary btn-sm btn-block js-goto-ai">Open AI Tools</button>
         </div>
 
@@ -655,6 +660,10 @@
           <div id="trainersRoot"></div>
         </section>
 
+        <section class="dash-panel" id="panel-owners" data-panel="owners" hidden>
+          <div id="ownersRoot"></div>
+        </section>
+
         <section class="dash-panel" id="panel-transactions" data-panel="transactions" hidden>
           <div id="transactionsRoot"></div>
         </section>
@@ -664,7 +673,7 @@
             <div>
               <p class="eyebrow">365 AI Coach</p>
               <h2 class="panel-title">TRAIN SMARTER. <span class="text-gradient">EAT BETTER.</span></h2>
-              <p class="panel-sub">Three practical AI tools for you and your clients — built to work even without an internet connection.</p>
+              <p class="panel-sub">Workout, diet and progress tools for you and your clients.</p>
             </div>
           </div>
 
@@ -744,7 +753,7 @@
                 <div class="result-empty">
                   <span class="result-empty-icon lime"><svg class="icon"><use href="#i-dumbbell"></use></svg></span>
                   <h3>Your plan will appear here</h3>
-                  <p>Pick your goal, experience and equipment, then hit <strong>Build My Plan</strong>. You’ll get seven day-wise cards with sets, reps and rest.</p>
+                  <p>Set your goal and equipment, then hit <strong>Build My Plan</strong>.</p>
                 </div>
               </div>
             </div>
@@ -806,8 +815,8 @@
               <div class="ai-result glass" id="dietResult" aria-live="polite">
                 <div class="result-empty">
                   <span class="result-empty-icon cyan"><svg class="icon"><use href="#i-leaf"></use></svg></span>
-                  <h3>Your day of meals will appear here</h3>
-                  <p>Choose your goal, preference and calorie target. Every meal comes with an Indian and an international option plus calories and macros.</p>
+                  <h3>Your meals will appear here</h3>
+                  <p>Choose your goal, preference and calorie target.</p>
                 </div>
               </div>
             </div>
@@ -877,14 +886,14 @@
                   <div class="result-empty">
                     <span class="result-empty-icon magenta"><svg class="icon"><use href="#i-activity"></use></svg></span>
                     <h3>Know your number</h3>
-                    <p>Enter your height and weight to see your BMI, category, healthy weight range and practical next steps.</p>
+                    <p>Enter height and weight to see your BMI and healthy range.</p>
                   </div>
                 </div>
                 <div class="ai-result glass" id="progressChart" aria-live="polite">
                   <div class="result-empty compact">
                     <span class="result-empty-icon lime"><svg class="icon"><use href="#i-chart"></use></svg></span>
-                    <h3>Your trend line starts here</h3>
-                    <p>Log weight entries to see a trend chart and personalised suggestions.</p>
+                    <h3>Your trend starts here</h3>
+                    <p>Log your weight to see the trend chart.</p>
                   </div>
                 </div>
               </div>
@@ -913,7 +922,7 @@
         </div>
         <p class="eyebrow">Staff access</p>
         <h2 class="auth-heading" id="authHeading">WELCOME BACK.</h2>
-        <p class="auth-sub">Log in to manage clients, payments and AI-powered plans.</p>
+        <p class="auth-sub">Owner and Trainer login.</p>
 
         <div class="auth-tabs" role="tablist" aria-label="Choose login role">
           <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" data-auth-role="owner">
@@ -944,7 +953,7 @@
             </div>
           </div>
           <div class="form-row-between">
-            <span class="form-hint">Full access to every client, trainer and report.</span>
+            <span class="form-hint">Full owner access.</span>
             <button type="button" class="text-btn js-forgot" data-role="owner">Forgot password?</button>
           </div>
           <p class="form-error" data-form-error role="alert" hidden></p>
@@ -974,7 +983,7 @@
             </div>
           </div>
           <div class="form-row-between">
-            <span class="form-hint"><svg class="icon"><use href="#i-check"></use></svg> Direct login with Employee ID — no OTP.</span>
+            <span class="form-hint"><svg class="icon"><use href="#i-check"></use></svg> Employee ID login — no OTP.</span>
             <button type="button" class="text-btn js-forgot" data-role="trainer">Forgot password?</button>
           </div>
           <p class="form-error" data-form-error role="alert" hidden></p>
@@ -986,7 +995,7 @@
 
         <div class="auth-note">
           <svg class="icon"><use href="#i-info"></use></svg>
-          <p>Clients don’t log in here. Memberships are added and updated by the 365 FITNESS Owner or Trainer.</p>
+          <p>Owner &amp; Trainer access only.</p>
         </div>
       </div>
 
@@ -1079,6 +1088,7 @@
   <!-- Dynamic modals -->
   <div class="modal" id="clientModal" hidden aria-hidden="true"></div>
   <div class="modal" id="trainerModal" hidden aria-hidden="true"></div>
+  <div class="modal" id="ownerModal" hidden aria-hidden="true"></div>
   <div class="modal" id="confirmModal" hidden aria-hidden="true"></div>
 
   <!-- Toasts -->

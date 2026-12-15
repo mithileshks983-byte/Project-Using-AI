@@ -127,16 +127,21 @@ function lastMonths(today, count = 6) {
 
 /** Keep stored status values aligned with today's date. */
 async function refreshCustomerStatuses(db, today = todayInTz()) {
-  const [result] = await db.query(
+  const result = await db.query(
     `UPDATE customers
      SET status = CASE
-       WHEN end_date < ? THEN 'Expired'
-       WHEN end_date <= DATE_ADD(?, INTERVAL 5 DAY) THEN 'Expiring Soon'
+       WHEN end_date < $1::date THEN 'Expired'
+       WHEN end_date <= $1::date + 5 THEN 'Expiring Soon'
        ELSE 'Active'
-     END`,
-    [today, today]
+     END
+     WHERE status IS DISTINCT FROM (CASE
+       WHEN end_date < $1::date THEN 'Expired'
+       WHEN end_date <= $1::date + 5 THEN 'Expiring Soon'
+       ELSE 'Active'
+     END)`,
+    [today]
   );
-  return result.affectedRows || 0;
+  return result.rowCount || 0;
 }
 
 function statusFromRow(row, today = todayInTz()) {

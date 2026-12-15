@@ -13,9 +13,11 @@
   const state = {
     overviewSeq: 0,
     trainersSeq: 0,
+    ownersSeq: 0,
     txSeq: 0,
     txTimer: null,
     trainers: [],
+    owners: [],
     txFilters: { from: '', to: '', package_id: '', trainer_id: '', type: '', search: '' },
     txData: null,
     initialised: false
@@ -158,7 +160,7 @@
   function recentTransactionsMarkup(rows) {
     const list = Array.isArray(rows) ? rows : [];
     if (!list.length) {
-      return `<div class="empty-state"><span class="empty-icon">${icon('receipt')}</span><h4>No payments yet</h4><p>Payments recorded when you add or renew a client will show up here.</p></div>`;
+      return `<div class="empty-state"><span class="empty-icon">${icon('receipt')}</span><h4>No payments yet</h4><p>Payments will show up here.</p></div>`;
     }
     return `
       <div class="table-wrap">
@@ -256,7 +258,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">${icon('chart')} Revenue · last 6 months</h3>
-              <p class="card-sub">Monthly payment collections across all trainers.</p>
+              <p class="card-sub">Payments · last 6 months.</p>
             </div>
             <button type="button" class="card-link" data-action="goto-transactions">View transactions ${icon('arrow-right')}</button>
           </div>
@@ -278,7 +280,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">${icon('clock')} Renewals needing attention</h3>
-              <p class="card-sub">Expired or expiring within 5 days. Expiry reminders go out automatically.</p>
+              <p class="card-sub">Expired or expiring within 5 days.</p>
             </div>
             <button type="button" class="card-link" data-action="goto-clients">All clients ${icon('arrow-right')}</button>
           </div>
@@ -288,7 +290,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title cyan">${icon('receipt')} Recent payments</h3>
-              <p class="card-sub">Latest five entries in the revenue ledger.</p>
+              <p class="card-sub">Latest payments.</p>
             </div>
             <button type="button" class="card-link" data-action="goto-transactions">History ${icon('arrow-right')}</button>
           </div>
@@ -390,7 +392,7 @@
         <div>
           <p class="eyebrow">Team Management</p>
           <h2 class="panel-title">TRAINERS <span class="text-gradient">ROSTER.</span></h2>
-          <p class="panel-sub">Add trainers, approve or reject access and keep an eye on each trainer's client load. Only approved trainers can log in with their Employee ID and password.</p>
+          <p class="panel-sub">Approve trainers and track client load.</p>
         </div>
         <div class="panel-heading-actions">
           <button type="button" class="btn btn-primary" data-action="add-trainer">${icon('plus')} Add Trainer</button>
@@ -450,7 +452,7 @@
           <div>
             <p class="eyebrow">New Team Member</p>
             <h2 class="modal-title" id="trainerModalTitle">ADD TRAINER</h2>
-            <p class="modal-sub">Trainers log in directly with their Employee ID and password — no OTP.</p>
+            <p class="modal-sub">Trainers log in with Employee ID and password.</p>
           </div>
           <button type="button" class="modal-close" data-close-modal="trainerModal" aria-label="Close form">${icon('x')}</button>
         </div>
@@ -484,7 +486,7 @@
               <div class="field span-2">
                 <label for="trainerPassword">Temporary password</label>
                 <input type="password" id="trainerPassword" name="password" maxlength="72" placeholder="At least 6 characters" autocomplete="new-password" required>
-                <span class="field-hint">Share this securely with the trainer. They can change it via “Forgot password?”.</span>
+                <span class="field-hint">Share securely with the trainer.</span>
               </div>
             </div>
             <p class="form-error" id="trainerFormError" role="alert" hidden></p>
@@ -595,6 +597,201 @@
     }
   }
 
+  /* ── OWNERS (partners with full access) ─────────────────── */
+  function ownerCardMarkup(o) {
+    const lastLogin = o.last_login_at ? App.formatDateTime(o.last_login_at) : 'Never logged in';
+    const added = o.created_at ? App.formatDate(o.created_at) : '—';
+    const self = Boolean(o.is_self);
+    return `
+      <article class="trainer-card owner-card${self ? ' is-self' : ''}">
+        <div class="trainer-card-head">
+          <span class="avatar${App.avatarTone(o.id)}">${escapeHtml(App.initials(o.name))}</span>
+          <div class="trainer-card-id">
+            <b>${escapeHtml(o.name)}${self ? ' <em class="owner-you">You</em>' : ''}</b>
+            <span>${escapeHtml(o.email)}</span>
+          </div>
+          <span class="badge badge-approved"><span class="badge-dot"></span>Owner</span>
+        </div>
+        <div class="trainer-meta">
+          <span>${icon('clock')} Last login: ${escapeHtml(lastLogin)}</span>
+          <span>${icon('calendar')} Added ${escapeHtml(added)}</span>
+        </div>
+        <div class="owner-actions">
+          ${
+            self
+              ? `<span class="owner-self-note">${icon('shield')} This is your account</span>`
+              : `<button type="button" class="btn btn-ghost btn-sm" data-action="delete-owner" data-id="${o.id}" aria-label="Remove ${escapeHtml(o.name)}">${icon('trash')} Remove</button>`
+          }
+        </div>
+      </article>
+    `;
+  }
+
+  function renderOwners() {
+    const root = el('ownersRoot');
+    if (!root) return;
+    const list = state.owners;
+    root.innerHTML = `
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Partnership Access</p>
+          <h2 class="panel-title">OWNERS <span class="text-gradient">TEAM.</span></h2>
+          <p class="panel-sub">Every owner has full access to clients, trainers, payments and AI tools.</p>
+        </div>
+        <div class="panel-heading-actions">
+          <button type="button" class="btn btn-primary" data-action="add-owner">${icon('user-plus')} Add Owner</button>
+        </div>
+      </div>
+      <div class="dash-card" style="margin-bottom:16px;">
+        <div class="summary-bar" style="margin-bottom:0;">
+          <span class="summary-pill lime"><span class="badge-dot"></span>Owners <b>${list.length}</b></span>
+          <span class="summary-pill">Full access <b>${list.length}</b></span>
+        </div>
+      </div>
+      ${
+        list.length
+          ? `<div class="trainer-grid">${list.map(ownerCardMarkup).join('')}</div>`
+          : `<div class="dash-card"><div class="empty-state"><span class="empty-icon">${icon('crown')}</span><h3>No owners found</h3></div></div>`
+      }
+    `;
+  }
+
+  async function loadOwners() {
+    const root = el('ownersRoot');
+    if (!root) return;
+    const seq = ++state.ownersSeq;
+    root.innerHTML = `<div class="dash-card">${skeletonCards(1)}</div>`;
+    try {
+      const data = await window.API.owners();
+      if (seq !== state.ownersSeq) return;
+      state.owners = Array.isArray(data.owners) ? data.owners : [];
+      renderOwners();
+    } catch (err) {
+      if (seq !== state.ownersSeq) return;
+      root.innerHTML = `
+        <div class="dash-card">
+          <div class="empty-state">
+            <span class="empty-icon">${icon('alert')}</span>
+            <h3>Could not load owners</h3>
+            <p>${escapeHtml(err.message || 'Please try again.')}</p>
+            <button type="button" class="btn btn-primary btn-sm" data-action="reload-owners">Try Again</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function openOwnerModal() {
+    const modal = el('ownerModal');
+    if (!modal) return;
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-close-modal="ownerModal"></div>
+      <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="ownerModalTitle">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">New Partner Owner</p>
+            <h2 class="modal-title" id="ownerModalTitle">ADD OWNER</h2>
+            <p class="modal-sub">They get full owner access immediately.</p>
+          </div>
+          <button type="button" class="modal-close" data-close-modal="ownerModal" aria-label="Close form">${icon('x')}</button>
+        </div>
+        <form id="ownerForm" novalidate>
+          <div class="modal-body">
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="newOwnerName">Full name</label>
+                <input type="text" id="newOwnerName" name="name" maxlength="120" placeholder="e.g. Partner Name" required autocomplete="off">
+              </div>
+              <div class="field span-2">
+                <label for="newOwnerEmail">Email</label>
+                <input type="email" id="newOwnerEmail" name="email" maxlength="150" placeholder="partner@365fitness.com" required autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="newOwnerPassword">Password</label>
+                <input type="password" id="newOwnerPassword" name="password" maxlength="72" placeholder="At least 6 characters" autocomplete="new-password" required>
+              </div>
+              <div class="field">
+                <label for="newOwnerConfirm">Confirm password</label>
+                <input type="password" id="newOwnerConfirm" name="confirm_password" maxlength="72" placeholder="Type it again" autocomplete="new-password" required>
+              </div>
+            </div>
+            <p class="form-error" id="ownerFormError" role="alert" hidden></p>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" data-close-modal="ownerModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="ownerSubmitBtn">${icon('plus')} Add Owner</button>
+          </div>
+        </form>
+      </div>
+    `;
+    App.openModal('ownerModal');
+
+    const form = el('ownerForm');
+    const errorEl = el('ownerFormError');
+    if (!form) return;
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
+      const showError = (message) => {
+        if (errorEl) {
+          errorEl.textContent = message;
+          errorEl.hidden = false;
+        } else {
+          App.toast(message, 'error');
+        }
+      };
+
+      const payload = {
+        name: (el('newOwnerName').value || '').trim(),
+        email: (el('newOwnerEmail').value || '').trim().toLowerCase(),
+        password: el('newOwnerPassword').value || ''
+      };
+      const confirmPassword = el('newOwnerConfirm').value || '';
+
+      if (payload.name.length < 2) return showError('Enter the owner’s full name.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) return showError('Enter a valid email address.');
+      if (payload.password.length < 6) return showError('Password must be at least 6 characters.');
+      if (payload.password.length > 72) return showError('Password must be at most 72 characters.');
+      if (payload.password !== confirmPassword) return showError('Passwords do not match.');
+
+      const btn = el('ownerSubmitBtn');
+      App.setButtonLoading(btn, true);
+      try {
+        const res = await window.API.addOwner(payload);
+        App.closeModal('ownerModal');
+        App.toast(res.message || 'Owner added.', 'success');
+        await loadOwners();
+      } catch (err) {
+        showError(err.message || 'Could not add the owner.');
+        App.setButtonLoading(btn, false);
+      }
+    });
+  }
+
+  async function deleteOwner(id) {
+    const owner = state.owners.find((o) => Number(o.id) === Number(id));
+    const name = owner ? owner.name : 'this owner';
+    const ok = await App.confirm({
+      title: 'Remove owner access?',
+      message: `${name}${owner ? ` (${owner.email})` : ''} will lose owner access permanently.`,
+      confirmText: 'Remove Owner',
+      cancelText: 'Keep Owner',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      const res = await window.API.deleteOwner(id);
+      App.toast(res.message || 'Owner account removed.', 'success');
+      await loadOwners();
+    } catch (err) {
+      App.toast(err.message || 'Could not remove the owner.', 'error');
+    }
+  }
+
   /* ── TRANSACTIONS ───────────────────────────────────────── */
   function buildTransactionsShell() {
     const root = el('transactionsRoot');
@@ -625,7 +822,7 @@
         <div>
           <p class="eyebrow">Revenue Ledger</p>
           <h2 class="panel-title">TRANSACTION <span class="text-gradient-cyan">HISTORY.</span></h2>
-          <p class="panel-sub">Every payment recorded across all trainers. Filter by date, package, trainer or payment type, then export the result as CSV.</p>
+          <p class="panel-sub">Filter payments and export CSV.</p>
         </div>
         <div class="panel-heading-actions">
           <button type="button" class="btn btn-outline" data-action="export-csv">${icon('download')} Export CSV</button>
@@ -852,6 +1049,7 @@
       return window.Clients.render('clientsRoot', { role: 'owner', trainers: state.trainers });
     }
     if (tab === 'trainers') return loadTrainers();
+    if (tab === 'owners') return loadOwners();
     if (tab === 'transactions') return loadTransactions();
     return undefined;
   }
@@ -889,6 +1087,12 @@
       else if (action === 'trainer-status') setTrainerStatus(btn.dataset.id, btn.dataset.status, btn);
       else if (action === 'delete-trainer') deleteTrainer(btn.dataset.id);
       else if (action === 'reload-trainers') loadTrainers();
+    });
+
+    bindRoot('ownersRoot', (action, btn) => {
+      if (action === 'add-owner') openOwnerModal();
+      else if (action === 'delete-owner') deleteOwner(btn.dataset.id);
+      else if (action === 'reload-owners') loadOwners();
     });
 
     const txRoot = el('transactionsRoot');

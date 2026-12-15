@@ -36,20 +36,20 @@ async function findAccount(role, identifier) {
   if (!text) return null;
 
   if (role === 'owner') {
-    const [rows] = await pool.query(
-      'SELECT id, name, email, password_hash FROM owners WHERE LOWER(email) = ? LIMIT 1',
-      [text.toLowerCase()]
+    const { rows } = await pool.query(
+      'SELECT id, name, email, password_hash FROM owners WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      [text]
     );
     return rows[0] || null;
   }
 
   if (role === 'trainer') {
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT id, employee_id, name, email, phone, status, password_hash
        FROM trainers
-       WHERE UPPER(employee_id) = ? OR (email IS NOT NULL AND LOWER(email) = ?)
+       WHERE UPPER(employee_id) = UPPER($1) OR (email IS NOT NULL AND LOWER(email) = LOWER($1))
        LIMIT 1`,
-      [text.toUpperCase(), text.toLowerCase()]
+      [text]
     );
     return rows[0] || null;
   }
@@ -61,7 +61,7 @@ function roleLabel(role) {
   return role === 'owner' ? 'Owner' : 'Trainer';
 }
 
-// ── Owner login: email + password ─────────────────────────────
+// ── Owner login: email + password (works for every owner account) ──
 router.post(
   '/owner/login',
   loginLimiter,
@@ -73,8 +73,8 @@ router.post(
       return res.status(400).json({ error: 'Email and password are required.' });
     }
 
-    const [rows] = await pool.query(
-      'SELECT id, name, email, password_hash FROM owners WHERE LOWER(email) = ? LIMIT 1',
+    const { rows } = await pool.query(
+      'SELECT id, name, email, password_hash FROM owners WHERE LOWER(email) = LOWER($1) LIMIT 1',
       [email]
     );
     const owner = rows[0];
@@ -88,7 +88,7 @@ router.post(
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    await pool.query('UPDATE owners SET last_login_at = NOW() WHERE id = ?', [owner.id]);
+    await pool.query('UPDATE owners SET last_login_at = NOW() WHERE id = $1', [owner.id]);
 
     const user = publicUser({ id: owner.id, role: 'owner', name: owner.name, email: owner.email });
     return res.json({ token: signToken(user), user });
@@ -107,10 +107,10 @@ router.post(
       return res.status(400).json({ error: 'Employee ID and password are required.' });
     }
 
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT id, employee_id, name, email, phone, status, is_verified, password_hash
        FROM trainers
-       WHERE UPPER(employee_id) = ?
+       WHERE UPPER(employee_id) = UPPER($1)
        LIMIT 1`,
       [employeeId]
     );
@@ -134,7 +134,7 @@ router.post(
       });
     }
 
-    await pool.query('UPDATE trainers SET last_login_at = NOW() WHERE id = ?', [trainer.id]);
+    await pool.query('UPDATE trainers SET last_login_at = NOW() WHERE id = $1', [trainer.id]);
 
     const user = publicUser({
       id: trainer.id,
@@ -174,17 +174,18 @@ router.post(
 
     const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
     const codeHash = await bcrypt.hash(code, BCRYPT_ROUNDS);
+    const expiresAt = new Date(Date.now() + RESET_CODE_MINUTES * 60000).toISOString();
 
     await pool.query(
       `UPDATE password_resets
        SET used_at = NOW()
-       WHERE user_type = ? AND user_id = ? AND used_at IS NULL`,
+       WHERE user_type = $1 AND user_id = $2 AND used_at IS NULL`,
       [role, account.id]
     );
     await pool.query(
       `INSERT INTO password_resets (user_type, user_id, code_hash, expires_at)
-       VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
-      [role, account.id, codeHash, RESET_CODE_MINUTES]
+       VALUES ($1, $2, $3, $4::timestamptz)`,
+      [role, account.id, codeHash, expiresAt]
     );
 
     const delivery = await notificationService.sendPasswordReset({
@@ -240,17 +241,17 @@ router.post(
       return res.status(400).json({ error: 'Invalid or expired reset code.' });
     }
 
-    const [resets] = await pool.query(
+    const { rows: resets } = await pool.query(
       `SELECT id, code_hash, expires_at, (expires_at > NOW()) AS still_valid
        FROM password_resets
-       WHERE user_type = ? AND user_id = ? AND used_at IS NULL
+       WHERE user_type = $1 AND user_id = $2 AND used_at IS NULL
        ORDER BY id DESC
        LIMIT 1`,
       [role, account.id]
     );
     const reset = resets[0];
 
-    if (!reset || !Number(reset.still_valid)) {
+    if (!reset || reset.still_valid !== true) {
       return res.status(400).json({ error: 'Invalid or expired reset code. Request a new one.' });
     }
 
@@ -262,14 +263,14 @@ router.post(
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     const table = role === 'owner' ? 'owners' : 'trainers';
 
-    await pool.query(`UPDATE ${table} SET password_hash = ? WHERE id = ?`, [
+    await pool.query(`UPDATE ${table} SET password_hash = $1 WHERE id = $2`, [
       passwordHash,
       account.id
     ]);
     await pool.query(
       `UPDATE password_resets
        SET used_at = NOW()
-       WHERE user_type = ? AND user_id = ? AND used_at IS NULL`,
+       WHERE user_type = $1 AND user_id = $2 AND used_at IS NULL`,
       [role, account.id]
     );
 

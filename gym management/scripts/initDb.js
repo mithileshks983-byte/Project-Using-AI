@@ -1,74 +1,55 @@
 /**
- * Creates the gym_management database and all tables from schema.sql.
+ * Creates all tables from schema.sql in the PostgreSQL database
+ * (Supabase or any Postgres 14+ server).
  * Usage: npm run db:init
  */
 const fs = require('fs');
 const path = require('path');
 const dotenv = require('dotenv');
-const mysql = require('mysql2/promise');
 
 const ROOT = path.join(__dirname, '..');
 dotenv.config({ path: path.join(ROOT, '.env') });
 
-function boolEnv(value) {
-  return String(value || '').toLowerCase() === 'true';
-}
-
-function buildConfig() {
-  const config = {
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    multipleStatements: true,
-    connectTimeout: 10000
-  };
-  if (boolEnv(process.env.DB_SSL)) {
-    config.ssl = { rejectUnauthorized: boolEnv(process.env.DB_SSL_REJECT_UNAUTHORIZED) };
-  }
-  return config;
-}
+const pool = require('../src/config/db');
 
 async function main() {
   if (!fs.existsSync(path.join(ROOT, '.env'))) {
-    console.warn('[db:init] No .env file found. Using environment variables / defaults.');
+    console.warn('[db:init] No .env file found. Using environment variables.');
   }
-  if (
-    !process.env.DB_PASSWORD ||
-    process.env.DB_PASSWORD === 'your_mysql_password'
-  ) {
-    console.warn('[db:init] DB_PASSWORD is empty or still the example value. If MySQL rejects the login, set it in .env.');
+  if (!process.env.DATABASE_URL && !process.env.DB_HOST) {
+    console.warn('[db:init] DATABASE_URL is not set. Set it in .env to your Supabase/PostgreSQL connection string.');
   }
 
   const schemaPath = path.join(ROOT, 'schema.sql');
   const sql = fs.readFileSync(schemaPath, 'utf8');
-  const config = buildConfig();
 
-  let connection;
+  let client;
   try {
-    connection = await mysql.createConnection(config);
-    console.log(`[db:init] Connected to MySQL at ${config.host}:${config.port} as ${config.user}`);
-    await connection.query(sql);
-    const [tables] = await connection.query(
+    client = await pool.connect();
+    const config = pool.buildDbConfig ? pool.buildDbConfig() : {};
+    console.log(`[db:init] Connected to PostgreSQL at ${config.host || 'localhost'}:${config.port || 5432}`);
+    await client.query(sql);
+    const { rows: tables } = await client.query(
       `SELECT table_name FROM information_schema.tables
-       WHERE table_schema = 'gym_management' ORDER BY table_name`
+       WHERE table_schema = current_schema() ORDER BY table_name`
     );
-    console.log('[db:init] Database gym_management is ready. Tables:');
-    console.log('          ' + tables.map((row) => row.table_name || row.TABLE_NAME).join(', '));
+    console.log('[db:init] Database schema is ready. Tables:');
+    console.log('          ' + tables.map((row) => row.table_name).join(', '));
     console.log('[db:init] Next step: npm run seed');
   } catch (err) {
-    if (err.code === 'ER_ACCESS_DENIED_ERROR') {
-      console.error('[db:init] MySQL rejected the login. Check DB_USER and DB_PASSWORD in .env.');
+    if (err.code === '28P01') {
+      console.error('[db:init] PostgreSQL rejected the login. Check the password in DATABASE_URL / .env.');
     } else if (err.code === 'ECONNREFUSED') {
-      console.error(`[db:init] Could not reach MySQL at ${config.host}:${config.port}. Is the MySQL service running?`);
-    } else if (err.code === 'ER_DBACCESS_DENIED_ERROR') {
-      console.error('[db:init] This MySQL user cannot create databases. Grant CREATE privileges or create gym_management manually.');
+      console.error('[db:init] Could not reach PostgreSQL. Check DATABASE_URL / DB_HOST and DB_PORT.');
+    } else if (err.code === 'ENOTFOUND') {
+      console.error('[db:init] Database host not found. Check DATABASE_URL / DB_HOST.');
     } else {
       console.error('[db:init] Failed:', err.message);
     }
     process.exitCode = 1;
   } finally {
-    if (connection) await connection.end().catch(() => {});
+    if (client) client.release();
+    await pool.end().catch(() => {});
   }
 }
 

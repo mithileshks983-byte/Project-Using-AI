@@ -41,6 +41,10 @@ function emptyToNull(value) {
   return text ? text : null;
 }
 
+function appTimezone() {
+  return process.env.APP_TIMEZONE || 'Asia/Kolkata';
+}
+
 router.use(authenticate, requireOwner);
 
 // ── Dashboard stats ───────────────────────────────────────────
@@ -49,42 +53,43 @@ router.get(
   asyncHandler(async (req, res) => {
     const today = todayInTz();
     const currentMonth = today.slice(0, 7);
+    const tz = appTimezone();
     await refreshCustomerStatuses(pool, today);
 
-    const [[revenueRow]] = await pool.query(
+    const { rows: [revenueRow] } = await pool.query(
       'SELECT COALESCE(SUM(amount), 0) AS total FROM transactions'
     );
-    const [[monthRow]] = await pool.query(
+    const { rows: [monthRow] } = await pool.query(
       `SELECT COALESCE(SUM(amount), 0) AS total
        FROM transactions
-       WHERE DATE_FORMAT(payment_date, '%Y-%m') = ?`,
-      [currentMonth]
+       WHERE TO_CHAR(payment_date AT TIME ZONE $1::text, 'YYYY-MM') = $2`,
+      [tz, currentMonth]
     );
 
-    const [[clientRow]] = await pool.query(
+    const { rows: [clientRow] } = await pool.query(
       `SELECT
-         COUNT(*) AS totalClients,
-         COALESCE(SUM(status = 'Active'), 0) AS activeClients,
-         COALESCE(SUM(status = 'Expiring Soon'), 0) AS expiringSoon,
-         COALESCE(SUM(status = 'Expired'), 0) AS expired
+         COUNT(*) AS total_clients,
+         COUNT(*) FILTER (WHERE status = 'Active') AS active_clients,
+         COUNT(*) FILTER (WHERE status = 'Expiring Soon') AS expiring_soon,
+         COUNT(*) FILTER (WHERE status = 'Expired') AS expired
        FROM customers`
     );
 
-    const [[trainerRow]] = await pool.query(
+    const { rows: [trainerRow] } = await pool.query(
       `SELECT
-         COALESCE(SUM(status = 'approved'), 0) AS approvedTrainers,
-         COALESCE(SUM(status = 'pending'), 0) AS pendingTrainers
+         COUNT(*) FILTER (WHERE status = 'approved') AS approved_trainers,
+         COUNT(*) FILTER (WHERE status = 'pending') AS pending_trainers
        FROM trainers`
     );
 
     const months = lastMonths(today, 6);
-    const placeholders = months.map(() => '?').join(', ');
-    const [monthlyRows] = await pool.query(
-      `SELECT DATE_FORMAT(payment_date, '%Y-%m') AS month, COALESCE(SUM(amount), 0) AS total
+    const { rows: monthlyRows } = await pool.query(
+      `SELECT TO_CHAR(payment_date AT TIME ZONE $1::text, 'YYYY-MM') AS month,
+              COALESCE(SUM(amount), 0) AS total
        FROM transactions
-       WHERE DATE_FORMAT(payment_date, '%Y-%m') IN (${placeholders})
-       GROUP BY month`,
-      months.map((month) => month.key)
+       WHERE TO_CHAR(payment_date AT TIME ZONE $1::text, 'YYYY-MM') = ANY($2::text[])
+       GROUP BY 1`,
+      [tz, months.map((month) => month.key)]
     );
     const monthlyMap = new Map(monthlyRows.map((row) => [row.month, Number(row.total)]));
     const revenueByMonth = months.map((month) => ({
@@ -94,16 +99,16 @@ router.get(
       total: round2(monthlyMap.get(month.key) || 0)
     }));
 
-    const [attentionRows] = await pool.query(
+    const { rows: attentionRows } = await pool.query(
       `SELECT c.id, c.full_name, c.phone, c.photo_path, c.end_date, c.package_id,
               p.name AS package_name, t.name AS trainer_name
        FROM customers c
        JOIN packages p ON p.id = c.package_id
        JOIN trainers t ON t.id = c.trainer_id
-       WHERE c.end_date <= DATE_ADD(?, INTERVAL 5 DAY)
-       ORDER BY (c.end_date < ?) ASC, c.end_date ASC, c.id ASC
+       WHERE c.end_date <= $1::date + 5
+       ORDER BY (c.end_date < $1::date) ASC, c.end_date ASC, c.id ASC
        LIMIT 6`,
-      [today, today]
+      [today]
     );
     const attention = attentionRows.map((row) => {
       const endDate = String(row.end_date).slice(0, 10);
@@ -120,7 +125,7 @@ router.get(
       };
     });
 
-    const [recentRows] = await pool.query(
+    const { rows: recentRows } = await pool.query(
       `SELECT tr.id, tr.customer_id, c.full_name AS customer_name, tr.amount,
               tr.payment_date, tr.payment_type, tr.notes,
               p.name AS package_name, t.name AS trainer_name
@@ -136,7 +141,7 @@ router.get(
       amount: Number(row.amount)
     }));
 
-    const [packageRows] = await pool.query(
+    const { rows: packageRows } = await pool.query(
       `SELECT p.id AS package_id, p.name AS package_name, p.price,
               COUNT(c.id) AS clients, COALESCE(SUM(c.amount_paid), 0) AS revenue
        FROM packages p
@@ -152,8 +157,8 @@ router.get(
       revenue: Number(row.revenue)
     }));
 
-    const activeClients = Number(clientRow.activeClients || 0);
-    const expiringSoon = Number(clientRow.expiringSoon || 0);
+    const activeClients = Number(clientRow.active_clients || 0);
+    const expiringSoon = Number(clientRow.expiring_soon || 0);
     const expired = Number(clientRow.expired || 0);
 
     return res.json({
@@ -162,12 +167,12 @@ router.get(
       monthlyIncome: round2(Number(monthRow.total || 0)),
       pendingRenewals: expiringSoon + expired,
       activeMembers: activeClients + expiringSoon,
-      totalClients: Number(clientRow.totalClients || 0),
+      totalClients: Number(clientRow.total_clients || 0),
       activeClients,
       expiringSoon,
       expired,
-      approvedTrainers: Number(trainerRow.approvedTrainers || 0),
-      pendingTrainers: Number(trainerRow.pendingTrainers || 0),
+      approvedTrainers: Number(trainerRow.approved_trainers || 0),
+      pendingTrainers: Number(trainerRow.pending_trainers || 0),
       revenueByMonth,
       attention,
       recentTransactions,
@@ -176,12 +181,98 @@ router.get(
   })
 );
 
+// ── Owners (partners with full owner access) ──────────────────
+router.get(
+  '/owners',
+  asyncHandler(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT id, name, email, last_login_at, created_at
+       FROM owners
+       ORDER BY id ASC`
+    );
+    const owners = rows.map((row) => ({
+      ...row,
+      is_self: Number(row.id) === Number(req.user.id)
+    }));
+    return res.json({ owners });
+  })
+);
+
+router.post(
+  '/owners',
+  asyncHandler(async (req, res) => {
+    const name = String(req.body?.name ?? '').trim().replace(/\s+/g, ' ');
+    const email = normalizeEmail(req.body?.email);
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    if (name.length < 2 || name.length > 120) {
+      throw httpError(400, 'Owner name must be between 2 and 120 characters.');
+    }
+    if (!isValidEmail(email)) throw httpError(400, 'Enter a valid email address.');
+    if (password.length < 6) throw httpError(400, 'Password must be at least 6 characters.');
+    if (password.length > 72) throw httpError(400, 'Password must be at most 72 characters.');
+
+    const { rows: duplicates } = await pool.query(
+      'SELECT id FROM owners WHERE LOWER(email) = LOWER($1) LIMIT 1',
+      [email]
+    );
+    if (duplicates.length) {
+      throw httpError(409, 'That email address is already used by another owner.');
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const { rows } = await pool.query(
+      `INSERT INTO owners (name, email, password_hash)
+       VALUES ($1, $2, $3)
+       RETURNING id, name, email, last_login_at, created_at`,
+      [name, email, passwordHash]
+    );
+
+    return res.status(201).json({
+      message: 'Owner added. They can now log in with their email and password.',
+      owner: { ...rows[0], is_self: false }
+    });
+  })
+);
+
+router.delete(
+  '/owners/:id',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw httpError(400, 'Invalid owner id.');
+    if (id === Number(req.user.id)) {
+      throw httpError(400, 'You cannot remove your own owner account.');
+    }
+
+    const { rows: existing } = await pool.query('SELECT id FROM owners WHERE id = $1 LIMIT 1', [id]);
+    if (!existing.length) throw httpError(404, 'Owner not found.');
+
+    const { rows: countRows } = await pool.query('SELECT COUNT(*) AS total FROM owners');
+    if (Number(countRows[0].total) <= 1) {
+      throw httpError(400, 'At least one owner account must remain.');
+    }
+
+    await pool.query('DELETE FROM owners WHERE id = $1', [id]);
+    return res.json({ message: 'Owner account removed.', id });
+  })
+);
+
 // ── Transaction history with filters ──────────────────────────
 router.get(
   '/transactions',
   asyncHandler(async (req, res) => {
+    const tz = appTimezone();
     const where = [];
     const params = [];
+    const add = (value) => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+    let tzParam = null;
+    const tzPlaceholder = () => {
+      if (!tzParam) tzParam = add(tz);
+      return tzParam;
+    };
 
     const from = typeof req.query.from === 'string' ? req.query.from.trim() : '';
     const to = typeof req.query.to === 'string' ? req.query.to.trim() : '';
@@ -189,42 +280,39 @@ router.get(
     if (to && !isValidDateString(to)) throw httpError(400, 'Invalid "to" date.');
     if (from && to && from > to) throw httpError(400, '"From" date cannot be after "to" date.');
     if (from) {
-      where.push('DATE(tr.payment_date) >= ?');
-      params.push(from);
+      where.push(`(tr.payment_date AT TIME ZONE ${tzPlaceholder()}::text)::date >= ${add(from)}::date`);
     }
     if (to) {
-      where.push('DATE(tr.payment_date) <= ?');
-      params.push(to);
+      where.push(`(tr.payment_date AT TIME ZONE ${tzPlaceholder()}::text)::date <= ${add(to)}::date`);
     }
 
     const packageId = toPositiveInt(req.query.package_id);
     if (packageId) {
-      where.push('tr.package_id = ?');
-      params.push(packageId);
+      where.push(`tr.package_id = ${add(packageId)}`);
     }
 
     const trainerId = toPositiveInt(req.query.trainer_id);
     if (trainerId) {
-      where.push('tr.trainer_id = ?');
-      params.push(trainerId);
+      where.push(`tr.trainer_id = ${add(trainerId)}`);
     }
 
     const type = typeof req.query.type === 'string' ? req.query.type.trim() : '';
     if (type && PAYMENT_TYPES.includes(type)) {
-      where.push('tr.payment_type = ?');
-      params.push(type);
+      where.push(`tr.payment_type = ${add(type)}`);
     }
 
     const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
     if (search) {
       const likeRaw = `%${escapeLike(search)}%`;
       const likePhone = `%${escapeLike(normalizePhone(search))}%`;
-      where.push('(c.full_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?)');
-      params.push(likeRaw, likeRaw, likePhone);
+      const p1 = add(likeRaw);
+      const p2 = add(likeRaw);
+      const p3 = add(likePhone);
+      where.push(`(c.full_name ILIKE ${p1} OR c.email ILIKE ${p2} OR c.phone ILIKE ${p3})`);
     }
 
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT tr.id, tr.customer_id, c.full_name AS customer_name, c.phone AS customer_phone,
               c.photo_path AS customer_photo, tr.trainer_id, t.name AS trainer_name,
               t.employee_id AS trainer_employee_id, tr.package_id, p.name AS package_name,
@@ -260,7 +348,7 @@ router.get(
     const today = todayInTz();
     await refreshCustomerStatuses(pool, today);
 
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT t.id, t.employee_id, t.name, t.email, t.phone, t.status, t.is_verified,
               t.last_login_at, t.created_at,
               (SELECT COUNT(*) FROM customers c WHERE c.trainer_id = t.id) AS client_count,
@@ -268,7 +356,8 @@ router.get(
                 WHERE c.trainer_id = t.id AND c.status IN ('Active', 'Expiring Soon')) AS active_clients,
               (SELECT COALESCE(SUM(tr.amount), 0) FROM transactions tr WHERE tr.trainer_id = t.id) AS revenue
        FROM trainers t
-       ORDER BY FIELD(t.status, 'pending', 'approved', 'rejected'), t.name ASC, t.id ASC`
+       ORDER BY CASE t.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 WHEN 'rejected' THEN 2 ELSE 3 END,
+                t.name ASC, t.id ASC`
     );
 
     const trainers = rows.map((row) => ({
@@ -310,11 +399,11 @@ router.post(
     const email = emailRaw ? normalizeEmail(emailRaw) : null;
     const phone = phoneRaw ? normalizePhone(phoneRaw) : null;
 
-    const [duplicates] = await pool.query(
+    const { rows: duplicates } = await pool.query(
       `SELECT employee_id, email FROM trainers
-       WHERE UPPER(employee_id) = ? OR (? IS NOT NULL AND email = ?)
+       WHERE UPPER(employee_id) = UPPER($1) OR ($2::text IS NOT NULL AND LOWER(email) = LOWER($2))
        LIMIT 1`,
-      [employeeId, email, email]
+      [employeeId, email]
     );
     if (duplicates.length) {
       const duplicate = duplicates[0];
@@ -327,16 +416,11 @@ router.post(
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const isVerified = status === 'approved' ? 1 : 0;
 
-    const [result] = await pool.query(
+    const { rows } = await pool.query(
       `INSERT INTO trainers (employee_id, name, email, phone, password_hash, status, is_verified)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, employee_id, name, email, phone, status, is_verified, last_login_at, created_at`,
       [employeeId, name, email, phone, passwordHash, status, isVerified]
-    );
-
-    const [rows] = await pool.query(
-      `SELECT id, employee_id, name, email, phone, status, is_verified, last_login_at, created_at
-       FROM trainers WHERE id = ?`,
-      [result.insertId]
     );
 
     return res.status(201).json({
@@ -365,20 +449,15 @@ router.patch(
       throw httpError(400, 'Status must be pending, approved or rejected.');
     }
 
-    const [existing] = await pool.query('SELECT id FROM trainers WHERE id = ? LIMIT 1', [id]);
+    const { rows: existing } = await pool.query('SELECT id FROM trainers WHERE id = $1 LIMIT 1', [id]);
     if (!existing.length) throw httpError(404, 'Trainer not found.');
 
     const isVerified = status === 'approved' ? 1 : 0;
-    await pool.query('UPDATE trainers SET status = ?, is_verified = ? WHERE id = ?', [
-      status,
-      isVerified,
-      id
-    ]);
-
-    const [rows] = await pool.query(
-      `SELECT id, employee_id, name, email, phone, status, is_verified, last_login_at, created_at
-       FROM trainers WHERE id = ?`,
-      [id]
+    const { rows } = await pool.query(
+      `UPDATE trainers SET status = $1, is_verified = $2
+       WHERE id = $3
+       RETURNING id, employee_id, name, email, phone, status, is_verified, last_login_at, created_at`,
+      [status, isVerified, id]
     );
 
     const message =
@@ -401,11 +480,11 @@ router.delete(
     const id = parseId(req.params.id);
     if (!id) throw httpError(400, 'Invalid trainer id.');
 
-    const [existing] = await pool.query(
+    const { rows: existing } = await pool.query(
       `SELECT t.id,
               (SELECT COUNT(*) FROM customers c WHERE c.trainer_id = t.id) AS client_count,
               (SELECT COUNT(*) FROM transactions tr WHERE tr.trainer_id = t.id) AS transaction_count
-       FROM trainers t WHERE t.id = ? LIMIT 1`,
+       FROM trainers t WHERE t.id = $1 LIMIT 1`,
       [id]
     );
     if (!existing.length) throw httpError(404, 'Trainer not found.');
@@ -417,7 +496,7 @@ router.delete(
       );
     }
 
-    await pool.query('DELETE FROM trainers WHERE id = ?', [id]);
+    await pool.query('DELETE FROM trainers WHERE id = $1', [id]);
     return res.json({ message: 'Trainer account deleted.', id });
   })
 );

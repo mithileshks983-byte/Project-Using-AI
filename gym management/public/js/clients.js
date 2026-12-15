@@ -119,8 +119,8 @@
           <h2 class="panel-title">${isOwner ? 'ALL <span class="text-gradient">CLIENTS.</span>' : 'MY <span class="text-gradient-cyan">CLIENTS.</span>'}</h2>
           <p class="panel-sub">${
             isOwner
-              ? 'Every member across all trainers — add clients, capture photos, assign trainers, renew packages and keep payments in sync.'
-              : 'Your assigned clients only. Add members, capture photos, renew packages and keep their payments up to date.'
+              ? 'All members, photos, trainers and payments.'
+              : 'Your assigned clients.'
           }</p>
         </div>
         <div class="panel-heading-actions">
@@ -502,7 +502,7 @@
           <div>
             <p class="eyebrow">${isEdit ? 'Edit Client' : 'New Admission'}</p>
             <h2 class="modal-title" id="clientModalTitle">${isEdit ? 'EDIT CLIENT' : 'ADD NEW CLIENT'}</h2>
-            <p class="modal-sub">${isEdit ? 'Update membership, photo, trainer or payment details.' : 'Capture the client photo and fill in their membership details.'}</p>
+            <p class="modal-sub">${isEdit ? 'Update client details.' : 'Add a new client.'}</p>
           </div>
           <button type="button" class="modal-close" data-close-modal="clientModal" aria-label="Close form">${icon('x')}</button>
         </div>

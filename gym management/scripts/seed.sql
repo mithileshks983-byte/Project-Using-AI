@@ -1,32 +1,15 @@
 -- ============================================================
---  365 FITNESS - Seed SQL
+--  365 FITNESS - Seed SQL (PostgreSQL / Supabase)
 --  Run after schema.sql:
 --    npm run seed:sql        (cross-platform, uses .env)
---    mysql -u root -p gym_management < scripts/seed.sql
+--    or paste this file into the Supabase SQL Editor
 --
---  TRUNCATES every application table (which resets AUTO_INCREMENT),
+--  TRUNCATEs every application table (restarting identity sequences),
 --  then inserts ONLY the required records. No dummy data.
 -- ============================================================
 
-USE gym_management;
-SET NAMES utf8mb4;
-
-SET FOREIGN_KEY_CHECKS = 0;
-TRUNCATE TABLE transactions;
-TRUNCATE TABLE customers;
-TRUNCATE TABLE password_resets;
-TRUNCATE TABLE trainers;
-TRUNCATE TABLE owners;
-TRUNCATE TABLE packages;
-SET FOREIGN_KEY_CHECKS = 1;
-
--- Explicitly reset AUTO_INCREMENT counters (TRUNCATE already does this).
-ALTER TABLE transactions AUTO_INCREMENT = 1;
-ALTER TABLE customers AUTO_INCREMENT = 1;
-ALTER TABLE password_resets AUTO_INCREMENT = 1;
-ALTER TABLE trainers AUTO_INCREMENT = 1;
-ALTER TABLE owners AUTO_INCREMENT = 1;
-ALTER TABLE packages AUTO_INCREMENT = 1;
+TRUNCATE TABLE transactions, customers, password_resets, trainers, owners, packages
+  RESTART IDENTITY CASCADE;
 
 -- ------------------------------------------------------------
 -- Packages (Monthly = id 1)
@@ -74,3 +57,10 @@ INSERT INTO transactions
   (id, customer_id, trainer_id, package_id, amount, payment_date, payment_type, notes)
 VALUES
   (1, 1, 1, 1, 1800.00, NOW(), 'New', 'Initial membership payment');
+
+-- Keep identity sequences ahead of the explicit ids.
+SELECT setval(pg_get_serial_sequence('packages', 'id'), (SELECT MAX(id) FROM packages));
+SELECT setval(pg_get_serial_sequence('owners', 'id'), (SELECT MAX(id) FROM owners));
+SELECT setval(pg_get_serial_sequence('trainers', 'id'), (SELECT MAX(id) FROM trainers));
+SELECT setval(pg_get_serial_sequence('customers', 'id'), (SELECT MAX(id) FROM customers));
+SELECT setval(pg_get_serial_sequence('transactions', 'id'), (SELECT MAX(id) FROM transactions));

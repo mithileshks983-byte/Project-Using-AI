@@ -1,5 +1,5 @@
 /**
- * Quick preflight check: Node version, .env, MySQL connection and tables.
+ * Quick preflight check: Node version, .env, PostgreSQL connection and tables.
  * Usage: npm run check
  */
 const fs = require('fs');
@@ -21,24 +21,26 @@ async function main() {
 
   try {
     await pool.query('SELECT 1');
-    console.log('MySQL connection: OK');
-    const [rows] = await pool.query(
+    console.log('PostgreSQL connection: OK');
+    const config = pool.buildDbConfig ? pool.buildDbConfig() : {};
+    console.log(`Database target: ${config.host || 'localhost'}:${config.port || 5432}/${config.database || ''}`);
+    const { rows } = await pool.query(
       `SELECT table_name AS name FROM information_schema.tables
-       WHERE table_schema = DATABASE() ORDER BY table_name`
+       WHERE table_schema = current_schema() ORDER BY table_name`
     );
     const names = rows.map((row) => row.name);
-    console.log(`Database "${process.env.DB_NAME || 'gym_management'}" tables: ${names.join(', ') || '(none)'}`);
+    console.log(`Tables: ${names.join(', ') || '(none)'}`);
     const expected = ['customers', 'owners', 'packages', 'password_resets', 'trainers', 'transactions'];
     const missing = expected.filter((table) => !names.includes(table));
     if (missing.length) {
       console.log(`Missing tables: ${missing.join(', ')} — run "npm run db:init"`);
       process.exitCode = 1;
     } else {
-      const [[ownerCount]] = await pool.query('SELECT COUNT(*) AS total FROM owners');
+      const { rows: [ownerCount] } = await pool.query('SELECT COUNT(*) AS total FROM owners');
       console.log(`Owners: ${ownerCount.total}${Number(ownerCount.total) === 0 ? ' — run "npm run seed"' : ''}`);
     }
   } catch (err) {
-    console.log(`MySQL connection: FAILED — ${err.message}`);
+    console.log(`PostgreSQL connection: FAILED — ${err.message}`);
     process.exitCode = 1;
   } finally {
     await pool.end().catch(() => {});

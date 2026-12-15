@@ -195,7 +195,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">${icon('clock')} Renewals to follow up</h3>
-              <p class="card-sub">Your expired or soon-to-expire clients. Reminders go out automatically 5 days before and on expiry day.</p>
+              <p class="card-sub">Expired or expiring within 5 days.</p>
             </div>
             <button type="button" class="card-link" data-action="goto-clients">My clients ${icon('arrow-right')}</button>
           </div>
@@ -216,7 +216,7 @@
         <div class="card-head">
           <div>
             <h3 class="card-title">${icon('sparkles')} 365 AI Coach</h3>
-            <p class="card-sub">Build plans for your clients in seconds — works offline too.</p>
+            <p class="card-sub">Workout, diet and BMI tools.</p>
           </div>
           <button type="button" class="card-link js-goto-ai">Open AI tools ${icon('arrow-right')}</button>
         </div>

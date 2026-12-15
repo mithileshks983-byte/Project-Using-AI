@@ -13,9 +13,15 @@ jobs:
       - name: Trigger expiry check
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
         run: |
+          if [ -z "$APP_URL" ]; then
+            echo "Set the repository variable APP_URL to your deployed URL (e.g. https://your-app.vercel.app)."
+            exit 1
+          fi
           code=$(curl -sS --max-time 180 -o response.json -w "%{http_code}" \
-            "https://fitness365-0lbq.onrender.com/api/cron/expiry?key=${CRON_SECRET}")
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/expiry")
           cat response.json
           echo
           echo "HTTP ${code}"

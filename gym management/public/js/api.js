@@ -214,6 +214,15 @@
     deleteTrainer(id) {
       return request(`/owner/trainers/${id}`, { method: 'DELETE' });
     },
+    owners() {
+      return request('/owner/owners');
+    },
+    addOwner(payload) {
+      return request('/owner/owners', { method: 'POST', body: payload });
+    },
+    deleteOwner(id) {
+      return request(`/owner/owners/${id}`, { method: 'DELETE' });
+    },
     transactions(params) {
       return request(`/owner/transactions${toQuery(params)}`);
     },
