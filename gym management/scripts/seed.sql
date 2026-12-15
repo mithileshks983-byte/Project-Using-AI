@@ -1,109 +1,76 @@
--- 365 FITNESS - Seed SQL
--- Run after schema.sql:
---   mysql -u root -p gym_management < scripts/seed.sql
+-- ============================================================
+--  365 FITNESS - Seed SQL
+--  Run after schema.sql:
+--    npm run seed:sql        (cross-platform, uses .env)
+--    mysql -u root -p gym_management < scripts/seed.sql
 --
--- This resets all application tables and inserts ONLY the required records.
+--  TRUNCATES every application table (which resets AUTO_INCREMENT),
+--  then inserts ONLY the required records. No dummy data.
+-- ============================================================
 
 USE gym_management;
+SET NAMES utf8mb4;
 
 SET FOREIGN_KEY_CHECKS = 0;
-
--- progress_entries may be missing on databases created before progress tracking.
-SET @pe_exists := (
-  SELECT COUNT(*)
-  FROM information_schema.tables
-  WHERE table_schema = DATABASE() AND table_name = 'progress_entries'
-);
-SET @pe_sql := IF(@pe_exists > 0, 'TRUNCATE TABLE progress_entries', 'SELECT 1');
-PREPARE pe_stmt FROM @pe_sql;
-EXECUTE pe_stmt;
-DEALLOCATE PREPARE pe_stmt;
-
 TRUNCATE TABLE transactions;
 TRUNCATE TABLE customers;
 TRUNCATE TABLE password_resets;
 TRUNCATE TABLE trainers;
 TRUNCATE TABLE owners;
 TRUNCATE TABLE packages;
-
--- Remove/reset the obsolete OTP table if it exists in an older database.
-SET @tv_exists := (
-  SELECT COUNT(*)
-  FROM information_schema.tables
-  WHERE table_schema = DATABASE() AND table_name = 'trainer_verifications'
-);
-SET @tv_sql := IF(@tv_exists > 0, 'TRUNCATE TABLE trainer_verifications', 'SELECT 1');
-PREPARE tv_stmt FROM @tv_sql;
-EXECUTE tv_stmt;
-DEALLOCATE PREPARE tv_stmt;
-
 SET FOREIGN_KEY_CHECKS = 1;
 
--- Owner: Mithilesh K S / MITHI
-INSERT INTO owners (name, email, password_hash)
-VALUES (
-  'Mithilesh K S',
-  'mithileshks983@gmail.com',
-  '$2a$10$wVwoIv/fwGh/EX2nYjbzZeSmP2M5FeOUCx0nv3WTHfC2tv/AyxQwG'
-);
+-- Explicitly reset AUTO_INCREMENT counters (TRUNCATE already does this).
+ALTER TABLE transactions AUTO_INCREMENT = 1;
+ALTER TABLE customers AUTO_INCREMENT = 1;
+ALTER TABLE password_resets AUTO_INCREMENT = 1;
+ALTER TABLE trainers AUTO_INCREMENT = 1;
+ALTER TABLE owners AUTO_INCREMENT = 1;
+ALTER TABLE packages AUTO_INCREMENT = 1;
 
--- Trainer: EMP001 / MITHI
-INSERT INTO trainers (
-  employee_id, name, email, phone, password_hash, status, is_verified
-) VALUES (
-  'EMP001',
-  'Mithilesh K S',
-  'mithileshks983@gmail.com',
-  '8088189471',
-  '$2a$10$wVwoIv/fwGh/EX2nYjbzZeSmP2M5FeOUCx0nv3WTHfC2tv/AyxQwG',
-  'approved',
-  1
-);
+-- ------------------------------------------------------------
+-- Packages (Monthly = id 1)
+-- ------------------------------------------------------------
+INSERT INTO packages (id, name, duration_days, price, description, is_active) VALUES
+  (1, 'Monthly', 30, 1800.00, '30-day full gym access', 1),
+  (2, '3 Months', 90, 4000.00, '90-day full gym access', 1),
+  (3, '6 Months', 180, 6500.00, '180-day full gym access', 1),
+  (4, 'Yearly', 365, 9500.00, '365-day full gym access', 1),
+  (5, 'Personal Training 1 Month', 30, 5000.00, '1-on-1 personal training for 30 days', 1),
+  (6, 'Personal Training 3 Months', 90, 15000.00, '1-on-1 personal training for 90 days', 1);
 
-SET @trainer_id := LAST_INSERT_ID();
+-- ------------------------------------------------------------
+-- Owner: Mithilesh K S / mithileshks983@gmail.com / MITHI
+-- bcrypt hash of "MITHI" (10 rounds)
+-- ------------------------------------------------------------
+INSERT INTO owners (id, name, email, password_hash) VALUES
+  (1, 'Mithilesh K S', 'mithileshks983@gmail.com',
+   '$2a$10$5LLbW2zIjzQyKiiscJezNOMH5uYWwtR82lrj3twrDZef3BpFNCHri');
 
--- Membership packages
-INSERT INTO packages (name, duration_days, price, description) VALUES
-  ('Monthly', 30, 1800.00, '30-day full gym access'),
-  ('3 Months', 90, 4000.00, '90-day full gym access'),
-  ('6 Months', 180, 6500.00, '180-day full gym access'),
-  ('Yearly', 365, 9500.00, '365-day full gym access'),
-  ('Personal Training 1 Month', 30, 5000.00, '1-on-1 personal training for 30 days'),
-  ('Personal Training 3 Months', 90, 15000.00, '1-on-1 personal training for 90 days');
+-- ------------------------------------------------------------
+-- Trainer: EMP001 / MITHI — approved, verified, direct login (no OTP)
+-- ------------------------------------------------------------
+INSERT INTO trainers
+  (id, employee_id, name, email, phone, password_hash, status, is_verified)
+VALUES
+  (1, 'EMP001', 'Mithilesh K S', 'mithileshks983@gmail.com', '8088189471',
+   '$2a$10$5LLbW2zIjzQyKiiscJezNOMH5uYWwtR82lrj3twrDZef3BpFNCHri', 'approved', 1);
 
-SET @monthly_id := (SELECT id FROM packages WHERE name = 'Monthly' LIMIT 1);
+-- ------------------------------------------------------------
+-- Customer: Mithilesh K S — assigned to EMP001 — Monthly package
+-- 2026-12-03 to 2027-01-02 — Rs.1800 — Active — NO login password
+-- ------------------------------------------------------------
+INSERT INTO customers
+  (id, trainer_id, full_name, age, gender, phone, email, photo_path, password_hash,
+   package_id, start_date, end_date, amount_paid, status)
+VALUES
+  (1, 1, 'Mithilesh K S', 25, 'Male', '8088189471', 'mithileshks983@gmail.com',
+   NULL, NULL, 1, '2026-12-03', '2027-01-02', 1800.00, 'Active');
 
--- Client: Mithilesh K S (no customer login password)
-INSERT INTO customers (
-  trainer_id, full_name, age, gender, phone, email, photo_path,
-  password_hash, package_id, start_date, end_date, amount_paid, status
-) VALUES (
-  @trainer_id,
-  'Mithilesh K S',
-  25,
-  'Male',
-  '8088189471',
-  'mithileshks983@gmail.com',
-  NULL,
-  NULL,
-  @monthly_id,
-  '2026-12-03',
-  '2027-01-02',
-  1800.00,
-  'Active'
-);
-
-SET @customer_id := LAST_INSERT_ID();
-
--- Initial payment
-INSERT INTO transactions (
-  customer_id, trainer_id, package_id, amount, payment_date, payment_type, notes
-) VALUES (
-  @customer_id,
-  @trainer_id,
-  @monthly_id,
-  1800.00,
-  NOW(),
-  'New',
-  'Initial membership payment'
-);
+-- ------------------------------------------------------------
+-- Transaction: one initial payment (amount 1800, type New)
+-- ------------------------------------------------------------
+INSERT INTO transactions
+  (id, customer_id, trainer_id, package_id, amount, payment_date, payment_type, notes)
+VALUES
+  (1, 1, 1, 1, 1800.00, NOW(), 'New', 'Initial membership payment');

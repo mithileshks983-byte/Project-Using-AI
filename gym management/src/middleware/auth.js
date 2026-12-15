@@ -1,51 +1,113 @@
-﻿const jwt = require('jsonwebtoken');
+const jwt = require('jsonwebtoken');
+const pool = require('../config/db');
+const { publicUser } = require('../utils/helpers');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
-const ALLOWED_ROLES = ['owner', 'trainer'];
+const DEV_SECRET = '365-fitness-development-secret-change-me';
+const ROLES = ['owner', 'trainer'];
 
-function signToken(payload) {
-  if (!ALLOWED_ROLES.includes(payload.role)) {
-    throw new Error('Invalid role');
-  }
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '8h' });
+function getSecret() {
+  return process.env.JWT_SECRET || DEV_SECRET;
 }
 
-function requireAuth(req, res, next) {
+function signToken(user) {
+  const expiresIn = process.env.JWT_EXPIRES_IN || '12h';
+  return jwt.sign({ id: user.id, role: user.role }, getSecret(), { expiresIn });
+}
+
+function extractBearerToken(req) {
   const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) return res.status(401).json({ error: 'Authentication required' });
+  if (!header.startsWith('Bearer ')) return null;
+  const token = header.slice(7).trim();
+  return token || null;
+}
+
+/**
+ * Verify a JWT and load the current Owner/Trainer from MySQL.
+ * Customer tokens are never issued and are rejected here.
+ */
+async function authenticate(req, res, next) {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return res.status(401).json({ error: 'Authentication required. Please log in.' });
+  }
+
+  let payload;
+  try {
+    payload = jwt.verify(token, getSecret());
+  } catch {
+    return res.status(401).json({ error: 'Your session has expired. Please log in again.' });
+  }
+
+  if (!payload || !ROLES.includes(payload.role) || !Number.isInteger(Number(payload.id))) {
+    return res.status(401).json({ error: 'Invalid session token.' });
+  }
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET);
-    // Reject old customer tokens and any role outside Owner/Trainer.
-    if (!ALLOWED_ROLES.includes(payload.role)) {
-      return res.status(403).json({ error: 'This portal is for Owner and Trainer accounts only' });
+    if (payload.role === 'owner') {
+      const [rows] = await pool.query(
+        'SELECT id, name, email FROM owners WHERE id = ? LIMIT 1',
+        [payload.id]
+      );
+      if (!rows.length) {
+        return res.status(401).json({ error: 'Account no longer exists.' });
+      }
+      req.user = { ...rows[0], role: 'owner' };
+      return next();
     }
-    req.user = payload;
-    next();
+
+    const [rows] = await pool.query(
+      `SELECT id, employee_id, name, email, phone, status, is_verified
+       FROM trainers WHERE id = ? LIMIT 1`,
+      [payload.id]
+    );
+    if (!rows.length) {
+      return res.status(401).json({ error: 'Account no longer exists.' });
+    }
+    if (rows[0].status !== 'approved') {
+      return res.status(403).json({
+        error:
+          rows[0].status === 'pending'
+            ? 'Your trainer account is awaiting owner approval.'
+            : 'Your trainer account has been rejected. Contact the owner.'
+      });
+    }
+    req.user = { ...rows[0], role: 'trainer' };
+    return next();
   } catch (err) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    return next(err);
   }
 }
 
-function requireRole(...roles) {
+/** Role guard. Use after `authenticate`. */
+function requireRole(...allowedRoles) {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Forbidden: insufficient permissions' });
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required. Please log in.' });
     }
-    next();
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({ error: 'You do not have permission to perform this action.' });
+    }
+    return next();
   };
 }
 
-// Owner and Trainer are the only staff roles allowed to manage client records.
-const requireStaff = requireRole('owner', 'trainer');
 const requireOwner = requireRole('owner');
+const requireStaff = requireRole('owner', 'trainer');
+
+/** Express 4 async wrapper. */
+function asyncHandler(handler) {
+  return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
+}
 
 module.exports = {
-  ALLOWED_ROLES,
+  DEV_SECRET,
+  ROLES,
+  getSecret,
   signToken,
-  requireAuth,
+  authenticate,
   requireRole,
+  requireOwner,
   requireStaff,
-  requireOwner
+  asyncHandler,
+  publicUser
 };

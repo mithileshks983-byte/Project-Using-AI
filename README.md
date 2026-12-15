@@ -1,49 +1,45 @@
-# 365 FITNESS - Gym Management System
+# 365 FITNESS — AI-Powered Gym Management
 
-The complete application is in the [`gym management`](./gym%20management) folder.
+> **365 Days of Dedication.**
 
-## Quick start
+The complete application lives in the [`gym management`](./gym%20management) folder: a Node.js + Express + MySQL 8 backend with a no-build vanilla HTML/CSS/JS frontend.
+
+## What's inside
+
+- **Landing page** for 365 FITNESS, Bengaluru — hero, live stats, membership plans, the 365 Edge AI bento, location with map + QR code and footer.
+- **Two login roles only:** **Owner** (email + password) and **Trainer** (Employee ID + password, no OTP). Clients do **not** log in — there is no customer portal.
+- **Owner dashboard:** revenue/income/renewal/member/client stats, all-client CRUD across trainers, trainer add/approve/reject/delete, filterable transaction history with CSV export.
+- **Trainer dashboard:** own-client CRUD only, overview stats, searchable roster.
+- **Client photos:** webcam capture or file upload, stored in `public/uploads/customers/` and previewed in tables.
+- **AI tools (Owner + Trainer):** Workout Planner, Diet Planner (Indian + international meals, allergy-aware) and BMI & Progress Checker — offline rule-based engine with optional OpenAI-compatible LLM via `AI_API_KEY` and automatic fallback.
+- **Membership expiry job:** daily at 00:00 `APP_TIMEZONE` via `node-cron`; recalculates statuses and sends reminders 5 days before expiry and on expiry day (SMTP email + SMS/WhatsApp webhooks).
+- **Forgot/reset password** for Owner and Trainer with one-time 6-digit codes.
+
+## Quick start (PowerShell)
 
 ```powershell
 cd "gym management"
 npm install
 Copy-Item .env.example .env
 # edit .env with your MySQL credentials
-mysql -u root -p < schema.sql
+npm run db:init
 npm run seed
 npm start
 ```
 
 Open http://localhost:3000.
 
-## Login roles
+> If PowerShell blocks `npm.ps1`, use `npm.cmd` (`npm.cmd install`, `npm.cmd run db:init`, `npm.cmd run seed`, `npm.cmd start`).
 
-- **Owner:** `mithileshks983@gmail.com` / `MITHI`
-- **Trainer:** `EMP001` / `MITHI`
+### Demo logins (seed data)
 
-Customers/clients do not have login access.
+| Role | Login |
+| --- | --- |
+| Owner | `mithileshks983@gmail.com` / `MITHI` |
+| Trainer | `EMP001` / `MITHI` |
 
-## Highlights
+`npm run seed` truncates all tables, resets auto-increment and loads the demo owner, trainer, client, 6 packages and 1 payment. Clients have **no** login access.
 
-- AI help chat at the bottom-right of the site, powered by Gemini or ChatGPT when a key is configured.
-- Workout planner, diet planner, and BMI checker built into the AI chat.
-- WhatsApp/SMS/email membership expiry reminders, 5 days before expiry and on expiry day.
-- WhatsApp template messages for renewal reminders and payment receipts.
-- Client progress tracking with measurements, notes, and progress photos.
-- Owner-side CSV exports and full JSON backups.
-- Owner and Trainer dashboards, client photo/webcam capture, owner trainer add/delete.
+## Deployment
 
-See [`gym management/README.md`](./gym%20management/README.md) for full setup instructions, including AI provider and WhatsApp/SMS credentials.
-
-## Deploy on Render (free)
-
-The repo includes a `render.yaml` Blueprint. Render's free web service needs an external MySQL database (for example Aiven's free MySQL plan).
-
-1. Create a free MySQL database and copy its host, port, user, password, and database name.
-2. In Render choose **New → Blueprint**, connect this repo, and enter the database values when prompted.
-3. `JWT_SECRET` and `CRON_SECRET` are generated automatically. `SEED_OWNER_*` creates the first owner only when the database has no owners.
-4. The app creates its tables and default packages on first boot. No shell or SQL client is required.
-5. Optional: schedule `https://<service>.onrender.com/api/cron/expiry?key=<CRON_SECRET>` once a day with cron-job.org so reminders still run while the free instance is asleep.
-
-Full details, including free-tier limits and photo-storage caveats, are in [`gym management/README.md`](./gym%20management/README.md#hosting-for-a-permanent-public-url).
-
+`render.yaml` in this repo provides a Render Blueprint for the `gym management` service with an external MySQL 8 database. Run `npm run db:init` and `npm run seed` once against the hosted database, then change the demo passwords. See [`gym management/README.md`](./gym%20management/README.md) for environment variables, API reference, cron setup, AI configuration and deployment details.

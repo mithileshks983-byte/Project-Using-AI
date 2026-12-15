@@ -1,68 +1,130 @@
-﻿const cron = require('node-cron');
+const cron = require('node-cron');
 const pool = require('../config/db');
-const { computeStatus, today } = require('../utils/helpers');
+const notificationService = require('../services/notificationService');
+const {
+  todayInTz,
+  addDays,
+  isValidDateString,
+  refreshCustomerStatuses
+} = require('../utils/helpers');
 
-const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+let scheduledTask = null;
 
-// Render's free tier sleeps when idle, so the in-process cron can be missed.
-// These guards let the app catch up once per day on the first request after a
-// wake-up.
-let lastRunDate = null;
-let currentRun = null;
+async function processReminders(rows, daysBefore, flagColumn, today) {
+  const results = [];
+  for (const row of rows) {
+    const outcome = await notificationService.sendExpiryReminder({
+      customer: row,
+      daysBefore,
+      endDate: String(row.end_date).slice(0, 10)
+    });
 
-async function runExpiryCheck() {
-  const todayDate = today();
-  console.log(`[cron] Running membership expiry check for ${todayDate}`);
-  const [customers] = await pool.query(
-    `SELECT c.*, p.name AS packageName
+    // Mark the attempt for today. This keeps the job idempotent when the
+    // server restarts, the startup catch-up runs, or an external cron fires.
+    await pool.query(`UPDATE customers SET ${flagColumn} = ? WHERE id = ?`, [today, row.id]);
+
+    results.push({
+      customerId: row.id,
+      customer: row.full_name,
+      endDate: String(row.end_date).slice(0, 10),
+      sent: outcome.sent,
+      failed: outcome.failed,
+      channels: outcome.channels
+    });
+  }
+  return results;
+}
+
+/**
+ * Daily expiry job:
+ *  1. Recalculate every client's status against the app timezone date.
+ *  2. Remind members whose package expires in exactly 5 days.
+ *  3. Remind members whose package expires today.
+ *
+ * Notification columns prevent the same reminder from being sent twice.
+ */
+async function runExpiryJob(options = {}) {
+  const today = options.today && isValidDateString(options.today)
+    ? options.today
+    : todayInTz();
+
+  const statusesUpdated = await refreshCustomerStatuses(pool, today);
+
+  const soonDate = addDays(today, 5);
+  const [soonRows] = await pool.query(
+    `SELECT c.id, c.full_name, c.email, c.phone, c.end_date, p.name AS package_name
      FROM customers c
-     JOIN packages p ON p.id = c.package_id`
+     JOIN packages p ON p.id = c.package_id
+     WHERE c.end_date = ?
+       AND (c.last_expiry_soon_notified_at IS NULL OR c.last_expiry_soon_notified_at <> ?)
+     ORDER BY c.id ASC`,
+    [soonDate, today]
   );
 
-  let updated = 0;
+  const [expiryRows] = await pool.query(
+    `SELECT c.id, c.full_name, c.email, c.phone, c.end_date, p.name AS package_name
+     FROM customers c
+     JOIN packages p ON p.id = c.package_id
+     WHERE c.end_date = ?
+       AND (c.last_expiry_day_notified_at IS NULL OR c.last_expiry_day_notified_at <> ?)
+     ORDER BY c.id ASC`,
+    [today, today]
+  );
 
-  for (const c of customers) {
-    const nextStatus = computeStatus(c.end_date, todayDate);
-    if (nextStatus !== c.status) {
-      await pool.query('UPDATE customers SET status = ? WHERE id = ?', [nextStatus, c.id]);
-      updated++;
-    }
-  }
+  const expiringSoon = await processReminders(
+    soonRows,
+    5,
+    'last_expiry_soon_notified_at',
+    today
+  );
+  const expiresToday = await processReminders(
+    expiryRows,
+    0,
+    'last_expiry_day_notified_at',
+    today
+  );
 
-  console.log(`[cron] Expiry check complete. Status updates: ${updated}`);
-  return { date: todayDate, checked: customers.length, updated };
+  const all = [...expiringSoon, ...expiresToday];
+  return {
+    date: today,
+    statusesUpdated,
+    expiringSoon: { found: soonRows.length, results: expiringSoon },
+    expiresToday: { found: expiryRows.length, results: expiresToday },
+    notificationsSent: all.reduce((sum, item) => sum + item.sent, 0),
+    notificationsFailed: all.reduce((sum, item) => sum + item.failed, 0)
+  };
 }
 
-// Runs at most once per day per running process. Safe to call from middleware
-// and from the external cron endpoint; concurrent callers share one run.
-async function runDailyExpiryIfNeeded() {
-  const todayDate = today();
-  if (lastRunDate === todayDate) return null;
-  if (currentRun) return currentRun;
-
-  currentRun = (async () => {
-    try {
-      const result = await runExpiryCheck();
-      lastRunDate = todayDate;
-      return result;
-    } catch (err) {
-      console.error('[cron] Daily expiry check failed:', err.message);
-      return null;
-    } finally {
-      currentRun = null;
-    }
-  })();
-
-  return currentRun;
-}
-
+/** Schedule the job for 00:00 every day in APP_TIMEZONE. */
 function startExpiryJob() {
-  cron.schedule('0 0 * * *', () => {
-    runExpiryCheck()
-      .then(() => { lastRunDate = today(); })
-      .catch((err) => console.error('[cron] Expiry job failed:', err));
-  }, { timezone: APP_TIMEZONE });
-  console.log(`[cron] Daily expiry job scheduled for 00:00 ${APP_TIMEZONE}`);
+  if (scheduledTask) return scheduledTask;
+  const timezone = process.env.APP_TIMEZONE || 'Asia/Kolkata';
+
+  scheduledTask = cron.schedule(
+    '0 0 * * *',
+    () => {
+      runExpiryJob()
+        .then((result) => {
+          console.log(
+            `[cron] ${result.date} expiry check: ${result.expiringSoon.found} five-day reminder(s), ` +
+              `${result.expiresToday.found} expiry-day reminder(s), ` +
+              `${result.notificationsSent} sent, ${result.notificationsFailed} failed.`
+          );
+        })
+        .catch((err) => console.error('[cron] Expiry job failed:', err.message));
+    },
+    { timezone }
+  );
+
+  console.log(`[cron] Expiry job scheduled daily at 00:00 (${timezone}).`);
+  return scheduledTask;
 }
 
-module.exports = { startExpiryJob, runExpiryCheck, runDailyExpiryIfNeeded };
+function stopExpiryJob() {
+  if (scheduledTask) {
+    scheduledTask.stop();
+    scheduledTask = null;
+  }
+}
+
+module.exports = { runExpiryJob, startExpiryJob, stopExpiryJob };

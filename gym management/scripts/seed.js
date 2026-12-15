@@ -1,107 +1,178 @@
-const bcrypt = require('bcryptjs');
+/**
+ * 365 FITNESS — database seed
+ *
+ * TRUNCATEs all application tables (resetting AUTO_INCREMENT), then inserts ONLY:
+ *   - Owner:    Mithilesh K S / mithileshks983@gmail.com / MITHI
+ *   - Trainer:  EMP001 / Mithilesh K S / 8088189471 / MITHI (approved + verified)
+ *   - Packages: 6 membership plans
+ *   - Customer: Mithilesh K S, Monthly package, 2026-12-03 → 2027-01-02, ₹1800, Active
+ *   - Transaction: one initial ₹1800 payment (type New)
+ *
+ * Usage: npm run seed
+ */
+const path = require('path');
 const dotenv = require('dotenv');
-dotenv.config();
+const bcrypt = require('bcryptjs');
+const mysql = require('mysql2/promise');
 
-const pool = require('../src/config/db');
+const ROOT = path.join(__dirname, '..');
+dotenv.config({ path: path.join(ROOT, '.env') });
 
 const SEED_PASSWORD = 'MITHI';
+const REQUIRED_TABLES = ['owners', 'trainers', 'customers', 'packages', 'transactions', 'password_resets'];
+const LEGACY_TABLES = ['trainer_verifications', 'progress_entries', 'activity_log'];
 
-async function tableExists(name) {
-  const [[row]] = await pool.query(
-    `SELECT COUNT(*) AS total
-     FROM information_schema.tables
+const PACKAGES = [
+  ['Monthly', 30, 1800.0, '30-day full gym access'],
+  ['3 Months', 90, 4000.0, '90-day full gym access'],
+  ['6 Months', 180, 6500.0, '180-day full gym access'],
+  ['Yearly', 365, 9500.0, '365-day full gym access'],
+  ['Personal Training 1 Month', 30, 5000.0, '1-on-1 personal training for 30 days'],
+  ['Personal Training 3 Months', 90, 15000.0, '1-on-1 personal training for 90 days']
+];
+
+function boolEnv(value) {
+  return String(value || '').toLowerCase() === 'true';
+}
+
+function buildConfig() {
+  const config = {
+    host: process.env.DB_HOST || 'localhost',
+    port: Number(process.env.DB_PORT || 3306),
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD || '',
+    database: process.env.DB_NAME || 'gym_management',
+    dateStrings: true,
+    decimalNumbers: true,
+    connectTimeout: 10000
+  };
+  if (boolEnv(process.env.DB_SSL)) {
+    config.ssl = { rejectUnauthorized: boolEnv(process.env.DB_SSL_REJECT_UNAUTHORIZED) };
+  }
+  return config;
+}
+
+async function tableExists(connection, name) {
+  const [rows] = await connection.query(
+    `SELECT COUNT(*) AS total FROM information_schema.tables
      WHERE table_schema = DATABASE() AND table_name = ?`,
     [name]
   );
-  return Number(row.total) > 0;
+  return Number(rows[0].total) > 0;
 }
 
 async function seed() {
-  const passwordHash = await bcrypt.hash(SEED_PASSWORD, 10);
+  const config = buildConfig();
+  const connection = await mysql.createConnection(config);
 
-  await pool.query('SET FOREIGN_KEY_CHECKS = 0');
   try {
-    if (await tableExists('progress_entries')) {
-      await pool.query('TRUNCATE TABLE progress_entries');
+    for (const table of REQUIRED_TABLES) {
+      if (!(await tableExists(connection, table))) {
+        throw new Error(`Table "${table}" is missing. Run "npm run db:init" first.`);
+      }
     }
-    await pool.query('TRUNCATE TABLE transactions');
-    await pool.query('TRUNCATE TABLE customers');
-    await pool.query('TRUNCATE TABLE password_resets');
-    await pool.query('TRUNCATE TABLE trainers');
-    await pool.query('TRUNCATE TABLE owners');
-    await pool.query('TRUNCATE TABLE packages');
 
-    // Remove/reset an old OTP table if it still exists.
-    if (await tableExists('trainer_verifications')) {
-      await pool.query('TRUNCATE TABLE trainer_verifications');
+    const passwordHash = bcrypt.hashSync(SEED_PASSWORD, 10);
+
+    // 1. TRUNCATE everything (TRUNCATE resets AUTO_INCREMENT automatically).
+    await connection.query('SET FOREIGN_KEY_CHECKS = 0');
+    try {
+      for (const table of ['transactions', 'customers', 'password_resets', 'trainers', 'owners', 'packages']) {
+        await connection.query(`TRUNCATE TABLE \`${table}\``);
+      }
+      for (const legacy of LEGACY_TABLES) {
+        if (await tableExists(connection, legacy)) {
+          await connection.query(`TRUNCATE TABLE \`${legacy}\``);
+        }
+      }
+    } finally {
+      await connection.query('SET FOREIGN_KEY_CHECKS = 1');
     }
+
+    await connection.beginTransaction();
+
+    // 2. Packages (explicit ids: Monthly = 1).
+    const packageIds = {};
+    for (let i = 0; i < PACKAGES.length; i += 1) {
+      const [name, durationDays, price, description] = PACKAGES[i];
+      const id = i + 1;
+      await connection.query(
+        `INSERT INTO packages (id, name, duration_days, price, description, is_active)
+         VALUES (?, ?, ?, ?, ?, 1)`,
+        [id, name, durationDays, price, description]
+      );
+      packageIds[name] = id;
+    }
+
+    // 3. Owner.
+    await connection.query(
+      `INSERT INTO owners (id, name, email, password_hash)
+       VALUES (1, ?, ?, ?)`,
+      ['Mithilesh K S', 'mithileshks983@gmail.com', passwordHash]
+    );
+
+    // 4. Trainer EMP001 — approved + verified, direct login (no OTP).
+    await connection.query(
+      `INSERT INTO trainers
+         (id, employee_id, name, email, phone, password_hash, status, is_verified)
+       VALUES (1, ?, ?, ?, ?, ?, 'approved', 1)`,
+      ['EMP001', 'Mithilesh K S', 'mithileshks983@gmail.com', '8088189471', passwordHash]
+    );
+
+    // 5. Sample customer (no login password).
+    const monthlyId = packageIds.Monthly;
+    await connection.query(
+      `INSERT INTO customers
+         (id, trainer_id, full_name, age, gender, phone, email, photo_path, password_hash,
+          package_id, start_date, end_date, amount_paid, status)
+       VALUES (1, 1, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, 'Active')`,
+      [
+        'Mithilesh K S',
+        25,
+        'Male',
+        '8088189471',
+        'mithileshks983@gmail.com',
+        monthlyId,
+        '2026-12-03',
+        '2027-01-02',
+        1800.0
+      ]
+    );
+
+    // 6. Initial payment transaction.
+    await connection.query(
+      `INSERT INTO transactions
+         (id, customer_id, trainer_id, package_id, amount, payment_date, payment_type, notes)
+       VALUES (1, 1, 1, ?, ?, NOW(), 'New', 'Initial membership payment')`,
+      [monthlyId, 1800.0]
+    );
+
+    await connection.commit();
+
+    console.log('Seed complete. All tables truncated and AUTO_INCREMENT reset.');
+    console.log('  Owner login:    mithileshks983@gmail.com / MITHI');
+    console.log('  Trainer login:  EMP001 / MITHI');
+    console.log('  Customer:       Mithilesh K S — Monthly — 2026-12-03 to 2027-01-02 — ₹1800 (Active)');
+    console.log('  Customer login: disabled (clients are managed by Owner/Trainer only).');
+  } catch (err) {
+    try {
+      await connection.rollback();
+    } catch {
+      /* ignore */
+    }
+    throw err;
   } finally {
-    await pool.query('SET FOREIGN_KEY_CHECKS = 1');
+    await connection.end().catch(() => {});
   }
-
-  await pool.query(
-    `INSERT INTO owners (name, email, password_hash)
-     VALUES (?, ?, ?)`,
-    ['Mithilesh K S', 'mithileshks983@gmail.com', passwordHash]
-  );
-
-  const [trainerResult] = await pool.query(
-    `INSERT INTO trainers
-       (employee_id, name, email, phone, password_hash, status, is_verified)
-     VALUES (?, ?, ?, ?, ?, 'approved', 1)`,
-    ['EMP001', 'Mithilesh K S', 'mithileshks983@gmail.com', '8088189471', passwordHash]
-  );
-  const trainerId = trainerResult.insertId;
-
-  await pool.query(
-    `INSERT INTO packages (name, duration_days, price, description) VALUES
-       ('Monthly', 30, 1800.00, '30-day full gym access'),
-       ('3 Months', 90, 4000.00, '90-day full gym access'),
-       ('6 Months', 180, 6500.00, '180-day full gym access'),
-       ('Yearly', 365, 9500.00, '365-day full gym access'),
-       ('Personal Training 1 Month', 30, 5000.00, '1-on-1 personal training for 30 days'),
-       ('Personal Training 3 Months', 90, 15000.00, '1-on-1 personal training for 90 days')`
-  );
-
-  const [[monthly]] = await pool.query(
-    `SELECT id FROM packages WHERE name = 'Monthly' LIMIT 1`
-  );
-
-  const [customerResult] = await pool.query(
-    `INSERT INTO customers
-       (trainer_id, full_name, age, gender, phone, email, photo_path,
-        password_hash, package_id, start_date, end_date, amount_paid, status)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, 'Active')`,
-    [
-      trainerId,
-      'Mithilesh K S',
-      25,
-      'Male',
-      '8088189471',
-      'mithileshks983@gmail.com',
-      monthly.id,
-      '2026-12-03',
-      '2027-01-02',
-      1800.00
-    ]
-  );
-
-  await pool.query(
-    `INSERT INTO transactions
-       (customer_id, trainer_id, package_id, amount, payment_date, payment_type, notes)
-     VALUES (?, ?, ?, ?, NOW(), 'New', 'Initial membership payment')`,
-    [customerResult.insertId, trainerId, monthly.id, 1800.00]
-  );
-
-  console.log('Seed complete.');
-  console.log('Owner login:   mithileshks983@gmail.com / MITHI');
-  console.log('Trainer login: EMP001 / MITHI');
-  console.log('Customer login: disabled (clients are managed by Owner/Trainer only).');
 }
 
-seed()
-  .catch((err) => {
+seed().catch((err) => {
+  if (err.code === 'ER_ACCESS_DENIED_ERROR') {
+    console.error('Seed failed: MySQL rejected the login. Check DB_USER and DB_PASSWORD in .env.');
+  } else if (err.code === 'ER_BAD_DB_ERROR') {
+    console.error('Seed failed: database does not exist. Run "npm run db:init" first.');
+  } else {
     console.error('Seed failed:', err.message);
-    process.exitCode = 1;
-  })
-  .finally(() => pool.end());
+  }
+  process.exitCode = 1;
+});

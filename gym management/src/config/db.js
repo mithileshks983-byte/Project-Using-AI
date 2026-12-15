@@ -1,6 +1,8 @@
-﻿const mysql = require('mysql2/promise');
-const dotenv = require('dotenv');
-dotenv.config();
+const mysql = require('mysql2/promise');
+
+function boolEnv(value) {
+  return String(value || '').toLowerCase() === 'true';
+}
 
 function parseConnectionUrl(value) {
   if (!value) return null;
@@ -19,29 +21,35 @@ function parseConnectionUrl(value) {
   }
 }
 
-const urlConfig = parseConnectionUrl(process.env.DATABASE_URL || process.env.MYSQL_URL);
-const useSsl = String(process.env.DB_SSL || '').toLowerCase() === 'true';
+function buildDbConfig() {
+  const urlConfig = parseConnectionUrl(process.env.DATABASE_URL || process.env.MYSQL_URL);
+  const useSsl = boolEnv(process.env.DB_SSL);
 
-const ssl = useSsl
-  ? {
-      // Hosted MySQL (Aiven, TiDB Cloud, etc.) usually uses a managed CA.
-      // Set DB_SSL_REJECT_UNAUTHORIZED=true and DB_SSL_CA to verify strictly.
-      rejectUnauthorized: String(process.env.DB_SSL_REJECT_UNAUTHORIZED || '').toLowerCase() === 'true',
-      ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {})
-    }
-  : undefined;
+  const config = {
+    host: urlConfig?.host || process.env.DB_HOST || 'localhost',
+    port: urlConfig?.port || Number(process.env.DB_PORT || 3306),
+    user: urlConfig?.user || process.env.DB_USER || 'root',
+    password: urlConfig?.password ?? process.env.DB_PASSWORD ?? '',
+    database: urlConfig?.database || process.env.DB_NAME || 'gym_management',
+    waitForConnections: true,
+    connectionLimit: Number(process.env.DB_POOL_SIZE || 10),
+    queueLimit: 0,
+    connectTimeout: 10000,
+    dateStrings: true,
+    decimalNumbers: true,
+    charset: 'utf8mb4'
+  };
 
-const pool = mysql.createPool({
-  host: urlConfig?.host || process.env.DB_HOST || 'localhost',
-  port: urlConfig?.port || Number(process.env.DB_PORT || 3306),
-  user: urlConfig?.user || process.env.DB_USER || 'root',
-  password: urlConfig?.password ?? process.env.DB_PASSWORD ?? '',
-  database: urlConfig?.database || process.env.DB_NAME || 'gym_management',
-  waitForConnections: true,
-  connectionLimit: Number(process.env.DB_POOL_SIZE || 10),
-  queueLimit: 0,
-  dateStrings: true,
-  ...(ssl ? { ssl } : {})
-});
+  if (useSsl) {
+    config.ssl = {
+      rejectUnauthorized: boolEnv(process.env.DB_SSL_REJECT_UNAUTHORIZED)
+    };
+  }
+
+  return config;
+}
+
+const pool = mysql.createPool(buildDbConfig());
 
 module.exports = pool;
+module.exports.buildDbConfig = buildDbConfig;

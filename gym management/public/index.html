@@ -3,425 +3,1093 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>365 FITNESS | AI-Powered Gym Management</title>
+  <meta name="theme-color" content="#06090a">
+  <meta name="description" content="365 FITNESS — an AI-powered gym in Bengaluru. Expert coaching, smart workout and diet plans, and 365 days of dedication.">
+  <title>365 FITNESS — AI-Powered Gym Management</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/landing.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="/css/ai.css">
+  <link rel="stylesheet" href="/css/modals.css">
+  <link rel="stylesheet" href="/css/responsive.css">
 </head>
 <body>
-  <div class="bg-grid"></div>
-  <div class="bg-orbs" aria-hidden="true">
-    <span class="orb orb-a"></span><span class="orb orb-b"></span><span class="orb orb-c"></span><span class="orb orb-d"></span><span class="orb orb-e"></span>
+
+  <!-- SVG icon sprite -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-user-plus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 7V6a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15v12H5a2 2 0 0 1-2-2V6"/><path d="M16 14h3"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M22 7l-10 6L2 7"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="11" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01M17 20v.01M20 17v.01"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9.5 3A3.5 3.5 0 0 0 6 6.5c0 .4.1.8.2 1.2A3.5 3.5 0 0 0 4 11a3.5 3.5 0 0 0 2 3.2A3.5 3.5 0 0 0 9.5 21c1 0 2-.4 2.5-1.2V4.2A2.6 2.6 0 0 0 9.5 3z"/><path d="M14.5 3A3.5 3.5 0 0 1 18 6.5c0 .4-.1.8-.2 1.2A3.5 3.5 0 0 1 20 11a3.5 3.5 0 0 1-2 3.2 3.5 3.5 0 0 1-3.5 6.8c-1 0-2-.4-2.5-1.2V4.2A2.6 2.6 0 0 1 14.5 3z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 8L9 4l-3 8H2"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 4 13c0-4 3-8 9-10 2 5 7 5 7 11a7 7 0 0 1-7 6h-2z"/><path d="M4 21c3-5 7-8 12-11"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M17.9 17.9A10.5 10.5 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.1-5.9M9.9 4.2A9.5 9.5 0 0 1 12 4c7 0 11 7 11 7a19.8 19.8 0 0 1-3.2 4.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.5 9a9 9 0 0 1 14.9-3.4L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4.4 0 7-2.9 7-7 0-3-1.5-5.5-4-7.5.2 2-.6 3.5-2 4.5.3-3.5-1.2-7-5-10 .3 3.5-3 6.5-3 11 0 5.5 3.2 9 7 9z"/><path d="M12 18c1.7 0 3-1.2 3-2.8 0-1.4-.9-2.3-2-3.2-.1.8-.5 1.4-1 1.8-.4-.9-1-1.7-2-2.4.1 1.5-1 2.8-1 3.8 0 1.6 1.3 2.8 3 2.8z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2V3z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  </svg>
+
+  <!-- Ambient background -->
+  <div class="bg-layer" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="orb orb-lime"></div>
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-magenta"></div>
   </div>
 
-  <nav class="nav" id="nav">
-    <a class="brand" href="#" data-view="landing">
-      <span class="brand-mark">365</span>
-      <span class="brand-name">365 <span>FITNESS</span></span>
-    </a>
-    <div class="nav-links" id="navLinks">
-      <a href="#plans">Plans</a>
-      
-      <a href="#location">Location</a>
-      <a href="#ai-tools">AI Tools</a>
-    </div>
-    <div class="nav-actions">
-      <button class="btn btn-ghost" id="navLoginBtn">Login</button>
-      <button class="btn btn-primary hidden" id="navDashBtn">Dashboard</button>
-      <button class="btn btn-ghost hidden" id="navLogoutBtn">Logout</button>
-    </div>
-  </nav>
+  <!-- ══════════════════════════════════════════════════════════
+       PUBLIC LANDING PAGE
+  ═══════════════════════════════════════════════════════════ -->
+  <div id="landingView">
 
-  <!-- LANDING -->
-  <main id="view-landing" class="view">
-    <section class="hero">
-      <div class="hero-content">
-        <p class="eyebrow">AI-Powered Gym Management</p>
-        <h1>TRANSFORM <span class="accent">365</span> DAYS<br>OF YOUR LIFE</h1>
-        <p class="hero-sub">365 FITNESS combines elite training, smart management, and AI-powered fitness tools to keep you consistent every single day.</p>
-        <div class="motivation-quote">
-          <span class="quote-mark">"</span>
-          <p>365 Days of Dedication. One stronger you.</p>
-        </div>
-        <div class="hero-actions">
-          <a href="#plans" class="btn btn-primary btn-lg">View Plans</a>
-          <button class="btn btn-outline btn-lg" id="heroLoginBtn">Staff Login</button>
-        </div>
-        <div class="hero-stats" id="heroStats">
-          <div><strong id="statMembers">1</strong><span>Member</span></div>
-          <div><strong id="statTrainers">3</strong><span>Experts</span></div>
-          <div><strong>365</strong><span>Days Working</span></div>
+    <header class="site-header" id="siteHeader">
+      <div class="container nav-inner">
+        <a href="#home" class="brand" aria-label="365 FITNESS home">
+          <span class="brand-mark">365</span>
+          <span class="brand-text">FITNESS</span>
+        </a>
+
+        <nav class="nav-links" id="siteNav" aria-label="Main navigation">
+          <a href="#home" class="nav-link">Home</a>
+          <a href="#edge" class="nav-link">The 365 Edge</a>
+          <a href="#plans" class="nav-link">Plans</a>
+          <a href="#location" class="nav-link">Location</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost btn-sm js-open-auth" data-role="owner">
+            <svg class="icon"><use href="#i-lock"></use></svg>
+            Staff Login
+          </button>
+          <a href="#plans" class="btn btn-primary btn-sm nav-cta">Join Now</a>
+          <button type="button" class="nav-toggle" id="navToggle" aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
+            <svg class="icon"><use href="#i-menu"></use></svg>
+          </button>
         </div>
       </div>
-      <div class="hero-visual">
-        <div class="hero-motivation glass">
-          <div class="pulse-ring"></div>
-          <div class="motivation-big">365</div>
-          <p>DAYS OF DEDICATION</p>
-          <div class="motivation-lines">
-            <div>Discipline over motivation.</div>
-            <div>Consistency builds champions.</div>
-            <div>Your fitness journey starts today.</div>
-          </div>
-        </div>
-      </div>
-    </section>
+    </header>
 
-    <section class="section" id="plans">
-      <div class="section-head">
-        <p class="eyebrow">Membership Plans</p>
-        <h2>CHOOSE YOUR <span class="accent">POWER</span></h2>
-      </div>
-      <div class="grid plans-grid" id="plansGrid"></div>
-    </section>
-
-
-    <section class="section" id="ai-tools">
-      <div class="section-head">
-        <p class="eyebrow">AI-Powered</p>
-        <h2>SMART FITNESS <span class="accent">TOOLS</span></h2>
-      </div>
-      <div class="ai-public-note glass">
-        <p>Ask 365 AI in the bottom-right chat for a workout plan, diet plan, or BMI check. Staff can also save client progress photos and measurements from the dashboard.</p>
-        <button class="btn btn-primary" onclick="document.getElementById('helpToggle') && document.getElementById('helpToggle').click()">Ask 365 AI</button>
-      </div>
-    </section>
-
-    <section class="section" id="location">
-      <div class="section-head"><p class="eyebrow">Find Us</p><h2>VISIT <span class="accent">365 FITNESS</span></h2></div>
-      <div class="location-grid">
-        <div class="location-card glass">
-          <h3>Gym Location</h3>
-          <p class="location-address">Marsandra, Yelahanka-Doddaballapura Main Road,<br>Near Arjun Hospital,<br>Bengaluru, Karnataka</p>
-          <div class="motivation-list">
-            <div class="motivation-item"><span>💪</span><p>"Push yourself, because no one else is going to do it for you."</p></div>
-            <div class="motivation-item"><span>🔥</span><p>"Success starts with self-discipline. One workout at a time."</p></div>
-            <div class="motivation-item"><span>⚡</span><p>"Don't limit your challenges - challenge your limits."</p></div>
-          </div>
-        </div>
-        <div class="location-card scan-card glass">
-          <h3>Scan for Location</h3>
-          <p class="scan-sub">Scan the QR code to open the gym location on your phone.</p>
-          <div class="qr-wrap">
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=https%3A%2F%2Fmaps.app.goo.gl%2FcXsUwXMPrY3kzMSR8%3Fg_st%3Dac" alt="365 FITNESS location QR code" class="qr-img">
-          </div>
-          <a class="btn btn-outline btn-sm" href="https://maps.app.goo.gl/cXsUwXMPrY3kzMSR8?g_st=ac" target="_blank" rel="noopener">Open in Google Maps</a>
-        </div>
-      </div>
-    </section>
-
-    <footer class="site-footer">
-      <div class="footer-brand">365 <span>FITNESS</span></div>
-      <p>Marsandra, Yelahanka-Doddaballapura Main Road, Near Arjun Hospital, Bengaluru</p>
-      <p class="footer-quote">"Your only bad workout is the one that didn't happen."</p>
-      <div class="msk-watermark">365 FITNESS</div>
-      <p class="img-credit">&copy; 2026 365 FITNESS. All rights reserved.</p>
-    </footer>
-  </main>
-
-  <!-- AUTH -->
-  <main id="view-auth" class="view hidden">
-    <section class="auth-wrap">
-      <div class="auth-card glass">
-        <div class="auth-head">
-          <p class="eyebrow">Secure Access</p>
-          <h2>PORTAL <span class="accent">LOGIN</span></h2>
-        </div>
-        <div class="role-tabs role-tabs-2">
-          <button class="role-tab active" data-role="trainer">Trainer</button>
-          <button class="role-tab" data-role="owner">Owner</button>
-        </div>
-
-        <form id="trainerLoginForm" class="auth-form">
-          <label>Employee ID <input type="text" name="employeeId" required placeholder="EMP001"></label>
-          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
-          <button type="submit" class="btn btn-primary btn-block">Login as Trainer</button>
-          <p class="form-note">New trainer? <a href="#" id="showRegister">Register here</a> · <a href="#" data-forgot="trainer">Forgot password?</a></p>
-        </form>
-
-        <form id="trainerRegisterForm" class="auth-form hidden">
-          <label>Employee ID <input type="text" name="employeeId" required></label>
-          <label>Full Name <input type="text" name="name" required></label>
-          <label>Email <input type="email" name="email" required></label>
-          <label>Phone <input type="text" name="phone"></label>
-          <label>Password <input type="password" name="password" required minlength="6"></label>
-          <button type="submit" class="btn btn-primary btn-block">Submit for Approval</button>
-          <p class="form-note"><a href="#" id="showTrainerLogin">Back to login</a></p>
-        </form>
-
-        <form id="ownerLoginForm" class="auth-form hidden">
-          <label>Email <input type="email" name="email" required placeholder="owner@365fitness.com"></label>
-          <label>Password <input type="password" name="password" required placeholder="Your password"></label>
-          <button type="submit" class="btn btn-primary btn-block">Login as Owner</button>
-          <p class="form-note"><a href="#" data-forgot="owner">Forgot password?</a></p>
-        </form>
-
-
-        <form id="forgotForm" class="auth-form hidden">
-          <div class="verify-banner">Enter your account details to receive a password reset code on your registered mobile/email.</div>
-          <input type="hidden" name="userType" id="forgotUserType">
-          <label id="forgotIdentifierLabel">Email / Employee ID <input type="text" name="identifier" required></label>
-          <label>Reset Code <input type="text" name="code" placeholder="Enter code received"></label>
-          <label>New Password <input type="password" name="newPassword" minlength="6" placeholder="New password (min 6 chars)"></label>
-          <div style="display:grid;gap:.6rem;">
-            <button type="button" class="btn btn-ghost btn-block" id="sendResetCodeBtn">Send Reset Code</button>
-            <button type="submit" class="btn btn-primary btn-block">Reset Password</button>
-            <button type="button" class="btn btn-ghost btn-block" id="backToLoginBtn">Back to Login</button>
-          </div>
-        </form>
-        <div id="authMsg" class="msg"></div>
-      </div>
-    </section>
-  </main>
-
-  <!-- TRAINER DASHBOARD -->
-  <main id="view-trainer" class="view hidden">
-    <section class="dash">
-      <div class="dash-head">
-        <div>
-          <p class="eyebrow">Trainer Dashboard</p>
-          <h2 id="trainerWelcome">WELCOME</h2>
-        </div>
-        <button class="btn btn-primary" id="addCustomerBtn">+ Add Customer</button>
-      </div>
-      <div class="dash-controls">
-        <input type="search" id="customerSearch" placeholder="Search by name, email, or phone..." class="input">
-        <select id="statusFilter" class="input">
-          <option value="">All Statuses</option><option value="Active">Active</option><option value="Expiring Soon">Expiring Soon</option><option value="Expired">Expired</option>
-        </select>
-      </div>
-      <div class="table-wrap glass">
-        <table class="table">
-          <thead><tr><th>Photo</th><th>Name</th><th>Age</th><th>Gender</th><th>Phone</th><th>Email</th><th>Package</th><th>Start</th><th>End</th><th>Paid</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody id="customerTableBody"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-
-  <!-- OWNER DASHBOARD -->
-  <main id="view-owner" class="view hidden">
-    <section class="dash">
-      <div class="dash-head">
-        <div>
-          <p class="eyebrow">Owner Dashboard</p>
-          <h2>GYM <span class="accent">STATUS</span></h2>
-        </div>
-      </div>
-      <div class="stats-grid" id="ownerStats"></div>
-
-      <div class="panel glass" style="margin-top:1.5rem;">
-        <div class="panel-head"><h3>Trainer Management</h3><button class="btn btn-primary btn-sm" id="addTrainerBtn">+ Add Trainer</button></div>
-        <form id="addTrainerForm" class="form-grid hidden" style="margin-bottom:1rem;">
-          <label>Employee ID <input name="employeeId" required class="input" placeholder="EMP002"></label>
-          <label>Name <input name="name" required class="input"></label>
-          <label>Email (optional) <input name="email" type="email" class="input" placeholder="Optional"></label>
-          <label>Phone <input name="phone" class="input"></label>
-          <label>Password <input name="password" type="password" minlength="6" required class="input"></label>
-          <label>Status <select name="status" class="input"><option value="approved">approved</option><option value="pending">pending</option></select></label>
-          <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddTrainer">Cancel</button><button type="submit" class="btn btn-primary">Save Trainer</button></div>
-        </form>
-        <div id="addTrainerMsg" class="msg"></div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Employee ID</th><th>Name</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody id="ownerTrainerTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="panel glass" style="margin-top:1.5rem;">
-        <div class="panel-head">
-          <h3>Client Management</h3>
-          <button class="btn btn-primary btn-sm" id="ownerAddCustomerBtn">+ Add Client</button>
-        </div>
-        <div class="dash-controls" style="margin-bottom:0.75rem;">
-          <input type="search" id="ownerCustomerSearch" placeholder="Search clients..." class="input">
-          <select id="ownerStatusFilter" class="input">
-            <option value="">All Statuses</option><option value="Active">Active</option><option value="Expiring Soon">Expiring Soon</option><option value="Expired">Expired</option>
-          </select>
-        </div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Photo</th><th>Name</th><th>Trainer</th><th>Phone</th><th>Package</th><th>End</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody id="ownerCustomerTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="panel glass owner-details-panel" style="margin-top:1.5rem;" id="ownerDetailsPanel">
-        <div class="panel-head owner-details-head">
-          <div>
-            <h3>Owner Details</h3>
-            <p class="muted panel-sub">Add a partner, update existing owner details, change a password, or remove an owner account.</p>
-          </div>
-          <button class="btn btn-primary btn-sm" id="addOwnerBtn">+ Add Owner</button>
-        </div>
-        <form id="addOwnerForm" class="form-grid hidden" style="margin-bottom:1rem;">
-          <input type="hidden" name="ownerId">
-          <p class="owner-form-title" id="ownerFormTitle">Add Owner</p>
-          <label>Name <input name="name" required class="input"></label>
-          <label>Email <input name="email" type="email" required class="input"></label>
-          <label>Phone <input name="phone" class="input" placeholder="Optional"></label>
-          <label>Role <select name="role" class="input"><option value="Partner">Partner</option><option value="Manager">Manager</option><option value="Owner">Owner</option></select></label>
-          <label>Password <input name="password" type="password" minlength="6" class="input" placeholder="At least 6 characters"><small class="field-hint" id="ownerPasswordHint">Required for a new owner</small></label>
-          <div class="form-actions"><button type="button" class="btn btn-ghost" id="cancelAddOwner">Cancel</button><button type="submit" class="btn btn-primary" id="saveOwnerBtn">Save Owner</button></div>
-        </form>
-        <div id="addOwnerMsg" class="msg"></div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Added</th><th>Action</th></tr></thead>
-            <tbody id="ownerOwnerTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="panel glass" style="margin-top:1.5rem;">
-        <div class="panel-head"><h3>Activity Log</h3></div>
-        <p class="muted export-note">Recent actions by owners and trainers: who added, edited, removed, or reset what, and when.</p>
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Action</th><th>By</th><th>Details</th><th>When</th></tr></thead>
-            <tbody id="activityLogTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="panel glass" style="margin-top:1.5rem;">
-        <div class="panel-head"><h3>Data Export &amp; Backup</h3></div>
-        <p class="muted export-note">Download client, transaction, trainer, progress, and package data as CSV, or take a full JSON backup.</p>
-        <div class="export-actions">
-          <button class="btn btn-ghost btn-sm" data-export="clients">Clients CSV</button>
-          <button class="btn btn-ghost btn-sm" data-export="transactions">Transactions CSV</button>
-          <button class="btn btn-ghost btn-sm" data-export="trainers">Trainers CSV</button>
-          <button class="btn btn-ghost btn-sm" data-export="progress">Progress CSV</button>
-          <button class="btn btn-ghost btn-sm" data-export="packages">Packages CSV</button>
-          <button class="btn btn-primary btn-sm" data-backup>Full Backup (JSON)</button>
-        </div>
-        <div id="exportMsg" class="msg"></div>
-      </div>
-
-      <div class="panel glass" style="margin-top:1.5rem;">
-        <div class="panel-head"><h3>Transaction History</h3></div>
-        <div class="filters">
-          <input type="date" id="txFrom" class="input">
-          <input type="date" id="txTo" class="input">
-          <select id="txPackage" class="input"><option value="">All Packages</option></select>
-          <select id="txTrainer" class="input"><option value="">All Trainers</option></select>
-          <input type="search" id="txCustomer" class="input" placeholder="Customer name">
-          <button class="btn btn-primary" id="txFilterBtn">Filter</button>
-        </div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Date</th><th>Customer</th><th>Package</th><th>Trainer</th><th>Type</th><th>Amount</th></tr></thead>
-            <tbody id="txTableBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-
-  <!-- CUSTOMER MODAL -->
-  <div class="modal hidden" id="customerModal">
-    <div class="modal-card glass">
-      <div class="modal-head">
-        <h3 id="customerModalTitle">Add Customer</h3>
-        <button class="icon-btn" id="closeCustomerModal">&times;</button>
-      </div>
-      <form id="customerForm" class="form-grid">
-        <input type="hidden" name="id">
-        <label>Full Name <input name="fullName" required class="input"></label>
-        <label>Age (optional) <input name="age" type="number" min="1" max="120" class="input" placeholder="Optional"></label>
-        <label>Gender
-          <select name="gender" required class="input"><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select>
-        </label>
-        <label>Phone <input name="phone" required class="input"></label>
-        <label>Email (optional) <input name="email" type="email" class="input" placeholder="Optional"></label>
-        <label>Package <select name="packageId" id="customerPackage" required class="input"></select></label>
-        <label id="trainerSelectWrap" style="display:none;">Assign Trainer <select name="trainerId" id="customerTrainer" class="input"></select></label>
-        <label>Start Date <input name="startDate" type="date" required class="input"></label>
-        <label>Amount Paid (₹) <input name="amountPaid" type="number" min="0" step="0.01" required class="input"></label>
-        <div class="photo-block">
-          <div class="label">Client Photo (optional)</div>
-          <div id="webcamSection" class="webcam-section">
-            <video id="webcamVideo" width="220" height="160" autoplay playsinline style="display:none;"></video>
-            <canvas id="webcamCanvas" width="220" height="160" style="display:none;"></canvas>
-            <div class="webcam-actions">
-              <button type="button" class="btn btn-ghost btn-sm" id="startWebcam">Start Camera</button>
-              <button type="button" class="btn btn-primary btn-sm" id="capturePhoto">Capture</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="stopWebcam">Stop</button>
+    <main>
+      <!-- HERO -->
+      <section class="hero" id="home">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="eyebrow-pill reveal">
+              <span class="live-dot"></span>
+              AI-powered fitness · Bengaluru
             </div>
-            <p id="webcamStatus" class="form-note"></p>
-            <label>Or upload file <input name="photo" type="file" accept="image/*" class="input" id="photoFileInput"></label>
-            <img id="capturedPhotoPreview" src="" alt="captured" class="photo-preview" style="display:none;">
+
+            <h1 class="hero-title reveal delay-1">
+              <span class="hero-line">365 DAYS</span>
+              <span class="hero-line">OF <span class="text-gradient">DEDICATION.</span></span>
+            </h1>
+
+            <p class="hero-lead reveal delay-2">
+              No shortcuts. No excuses. Just you, the iron, and a plan built around your life.
+              <strong>365 FITNESS</strong> blends expert coaching with AI-crafted workouts, nutrition and progress tracking — so every visit moves you closer to your strongest self.
+            </p>
+
+            <div class="hero-cta reveal delay-3">
+              <a href="#plans" class="btn btn-primary btn-lg">
+                Start Your Journey
+                <svg class="icon"><use href="#i-arrow-right"></use></svg>
+              </a>
+              <button type="button" class="btn btn-glass btn-lg js-open-auth" data-role="trainer">
+                <svg class="icon"><use href="#i-user"></use></svg>
+                Owner / Trainer Login
+              </button>
+            </div>
+
+            <ul class="hero-points reveal delay-4" aria-label="Highlights">
+              <li><span class="point-check"><svg class="icon"><use href="#i-check"></use></svg></span> Open 365 days</li>
+              <li><span class="point-check"><svg class="icon"><use href="#i-check"></use></svg></span> AI-powered plans</li>
+              <li><span class="point-check"><svg class="icon"><use href="#i-check"></use></svg></span> Expert coaching</li>
+            </ul>
+          </div>
+
+          <div class="hero-visual reveal delay-2" aria-hidden="true">
+            <div class="hero-stage">
+              <div class="pulse-ring ring-1"></div>
+              <div class="pulse-ring ring-2"></div>
+              <div class="pulse-ring ring-3"></div>
+              <div class="orbit-ring"></div>
+              <div class="hero-core glass">
+                <span class="core-kicker">EST. FOR THE COMMITTED</span>
+                <span class="core-number">365</span>
+                <span class="core-word">FITNESS</span>
+                <span class="core-rule"></span>
+                <span class="core-tag">DAYS OF DEDICATION</span>
+              </div>
+
+              <div class="float-card float-ai glass">
+                <span class="float-icon lime"><svg class="icon"><use href="#i-sparkles"></use></svg></span>
+                <div>
+                  <span class="float-title">AI Coach</span>
+                  <span class="float-sub">Workout + diet in seconds</span>
+                </div>
+              </div>
+
+              <div class="float-card float-streak glass">
+                <span class="float-icon magenta"><svg class="icon"><use href="#i-flame"></use></svg></span>
+                <div>
+                  <span class="float-title">365 Days Open</span>
+                  <span class="float-sub">Zero excuses. Every day.</span>
+                </div>
+              </div>
+
+              <div class="float-card float-chart glass">
+                <div class="float-chart-head">
+                  <span class="float-title">Progress</span>
+                  <span class="float-badge">LIVE</span>
+                </div>
+                <div class="mini-bars">
+                  <span style="--h: 34%"></span>
+                  <span style="--h: 52%"></span>
+                  <span style="--h: 44%"></span>
+                  <span style="--h: 72%"></span>
+                  <span style="--h: 64%"></span>
+                  <span style="--h: 90%"></span>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="form-actions">
-          <button type="button" class="btn btn-ghost" id="cancelCustomerModal">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save Customer</button>
+
+        <a href="#stats" class="scroll-cue" aria-label="Scroll to stats">
+          <span>Scroll to explore</span>
+          <span class="scroll-line"></span>
+        </a>
+      </section>
+
+      <!-- TICKER -->
+      <div class="ticker" aria-hidden="true">
+        <div class="ticker-track">
+          <span>STRENGTH</span><i></i><span>DISCIPLINE</span><i></i><span>NUTRITION</span><i></i><span>RECOVERY</span><i></i><span>CONSISTENCY</span><i></i><span>365 DAYS</span><i></i>
+          <span>STRENGTH</span><i></i><span>DISCIPLINE</span><i></i><span>NUTRITION</span><i></i><span>RECOVERY</span><i></i><span>CONSISTENCY</span><i></i><span>365 DAYS</span><i></i>
         </div>
-      </form>
-      <div id="customerFormMsg" class="msg"></div>
+      </div>
+
+      <!-- STATS -->
+      <section class="stats-section" id="stats">
+        <div class="container">
+          <div class="stats-band glass reveal">
+            <div class="stat-item">
+              <span class="stat-index">01</span>
+              <span class="stat-value" data-stat="members">1</span>
+              <span class="stat-label">Active Members</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-index">02</span>
+              <span class="stat-value" data-stat="trainers">1</span>
+              <span class="stat-label">Expert Trainers</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-index">03</span>
+              <span class="stat-value" data-stat="days">365</span>
+              <span class="stat-label">Days Working</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- THE 365 EDGE (AI TOOLS + MANAGEMENT) -->
+      <section class="section edge-section" id="edge">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">The 365 Edge</p>
+              <h2 class="section-title">MORE THAN A GYM.<br><span class="text-gradient-cyan">YOUR FITNESS HQ.</span></h2>
+            </div>
+            <p class="section-lead">Built-in AI tools and a complete management system help our coaches turn your effort into measurable progress.</p>
+          </div>
+
+          <div class="bento-grid">
+            <article class="bento-card bento-workout glass reveal">
+              <div class="bento-top">
+                <span class="bento-icon lime"><svg class="icon"><use href="#i-dumbbell"></use></svg></span>
+                <span class="bento-num">01</span>
+              </div>
+              <h3>AI Workout Planner</h3>
+              <p>Tell us your goal, experience, available equipment and injuries. Get a seven-day plan with day-wise exercises, sets, reps and rest — tailored to your body.</p>
+              <div class="bento-tags">
+                <span>Goal-based</span><span>Injury-aware</span><span>Downloadable</span>
+              </div>
+              <div class="mock-plan" aria-hidden="true">
+                <div class="mock-day">
+                  <span class="mock-day-label">MON · PUSH</span>
+                  <div class="mock-row"><span></span><b>Bench Press</b><em>4 × 6-8</em></div>
+                  <div class="mock-row"><span></span><b>Incline DB Press</b><em>3 × 8-12</em></div>
+                  <div class="mock-row"><span></span><b>Lateral Raise</b><em>3 × 12-15</em></div>
+                </div>
+                <div class="mock-day muted">
+                  <span class="mock-day-label">TUE · PULL</span>
+                  <div class="mock-row"><span></span><b>Lat Pulldown</b><em>4 × 8-10</em></div>
+                  <div class="mock-row"><span></span><b>Cable Row</b><em>3 × 8-12</em></div>
+                </div>
+              </div>
+            </article>
+
+            <article class="bento-card bento-diet glass reveal delay-1">
+              <div class="bento-top">
+                <span class="bento-icon cyan"><svg class="icon"><use href="#i-leaf"></use></svg></span>
+                <span class="bento-num">02</span>
+              </div>
+              <h3>AI Diet Planner</h3>
+              <p>Indian and international meals with macros per plate, allergies filtered and portions matched to your calorie target.</p>
+              <div class="macro-preview" aria-hidden="true">
+                <div class="macro-row"><span>Protein</span><div class="macro-bar"><i style="--w: 78%"></i></div><b>152 g</b></div>
+                <div class="macro-row"><span>Carbs</span><div class="macro-bar cyan"><i style="--w: 56%"></i></div><b>210 g</b></div>
+                <div class="macro-row"><span>Fats</span><div class="macro-bar magenta"><i style="--w: 42%"></i></div><b>62 g</b></div>
+              </div>
+            </article>
+
+            <article class="bento-card bento-bmi glass reveal delay-2">
+              <div class="bento-top">
+                <span class="bento-icon magenta"><svg class="icon"><use href="#i-activity"></use></svg></span>
+                <span class="bento-num">03</span>
+              </div>
+              <h3>BMI &amp; Progress</h3>
+              <p>Know your BMI category, get practical advice, then log weekly weight and watch your trend line take shape.</p>
+              <div class="bmi-preview" aria-hidden="true">
+                <div class="bmi-preview-top"><span>YOUR BMI</span><b>22.4</b></div>
+                <div class="bmi-track"><span class="bmi-marker" style="left: 46%"></span></div>
+                <div class="bmi-labels"><span>Under</span><span>Healthy</span><span>Over</span><span>Obese</span></div>
+              </div>
+            </article>
+
+            <article class="bento-card bento-management glass reveal delay-3">
+              <div class="bento-management-copy">
+                <p class="eyebrow">Owner + Trainer dashboards</p>
+                <h3>ONE COMMAND CENTRE.<br><span class="text-gradient">ZERO CHAOS.</span></h3>
+                <p>Memberships, photos, payments, renewals and expiry reminders — managed by the people who run the floor. Clients are added and updated by Owner and Trainer only; no client login needed.</p>
+                <ul class="management-list">
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Photo upload + live webcam capture at admission</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Automatic status badges: Active, Expiring Soon, Expired</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Daily 00:00 expiry check + 5-day and expiry-day reminders</li>
+                  <li><svg class="icon"><use href="#i-check"></use></svg> Revenue, monthly income and filterable transaction ledger</li>
+                </ul>
+                <button type="button" class="btn btn-glass js-open-auth" data-role="owner">
+                  <svg class="icon"><use href="#i-lock"></use></svg>
+                  Open Staff Login
+                </button>
+              </div>
+              <div class="management-widget" aria-hidden="true">
+                <div class="widget-head"><span>RENEWAL RADAR</span><span class="widget-dot"></span></div>
+                <div class="widget-stat"><b>05</b><span>days to expiry</span></div>
+                <div class="widget-member">
+                  <span class="widget-avatar">MK</span>
+                  <div><b>Membership status</b><em>Auto-calculated daily</em></div>
+                  <span class="badge badge-warn">Expiring Soon</span>
+                </div>
+                <div class="widget-member">
+                  <span class="widget-avatar cyan">AR</span>
+                  <div><b>New client admitted</b><em>Photo + payment logged</em></div>
+                  <span class="badge badge-active">Active</span>
+                </div>
+                <div class="widget-bars"><span style="--h: 42%"></span><span style="--h: 58%"></span><span style="--h: 50%"></span><span style="--h: 76%"></span><span style="--h: 68%"></span><span style="--h: 92%"></span><span style="--h: 82%"></span></div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- MEMBERSHIP PLANS -->
+      <section class="section plans-section" id="plans">
+        <div class="container">
+          <div class="section-head centered reveal">
+            <p class="eyebrow">Membership Plans</p>
+            <h2 class="section-title">CHOOSE YOUR <span class="text-gradient">365</span>.</h2>
+            <p class="section-lead">Simple plans, no hidden fees. Every membership includes full gym floor access, strength and cardio zones, and guidance from our certified team.</p>
+          </div>
+
+          <div class="plans-grid" id="plansGrid">
+            <article class="plan-card glass reveal">
+              <div class="plan-head">
+                <div>
+                  <h3>Monthly</h3>
+                  <span class="plan-duration">30 days</span>
+                </div>
+                <span class="plan-icon"><svg class="icon"><use href="#i-calendar"></use></svg></span>
+              </div>
+              <div class="plan-price"><span class="rupee">₹</span>1,800</div>
+              <p class="plan-per">₹1,800 / month · flexible start</p>
+              <ul class="plan-features">
+                <li><svg class="icon"><use href="#i-check"></use></svg> Full gym floor access</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Strength &amp; cardio zones</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Trainer-guided onboarding</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Monthly progress check-in</li>
+              </ul>
+              <a href="#location" class="btn btn-outline btn-block">Join at the gym</a>
+            </article>
+
+            <article class="plan-card glass reveal delay-1">
+              <div class="plan-head">
+                <div>
+                  <h3>3 Months</h3>
+                  <span class="plan-duration">90 days</span>
+                </div>
+                <span class="plan-icon cyan"><svg class="icon"><use href="#i-calendar"></use></svg></span>
+              </div>
+              <div class="plan-price"><span class="rupee">₹</span>4,000</div>
+              <p class="plan-per">₹1,333 / month · save 26%</p>
+              <ul class="plan-features">
+                <li><svg class="icon"><use href="#i-check"></use></svg> Everything in Monthly</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> 90 days of consistency</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Quarterly progress review</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Priority batch timings</li>
+              </ul>
+              <a href="#location" class="btn btn-outline btn-block">Join at the gym</a>
+            </article>
+
+            <article class="plan-card glass featured reveal delay-2">
+              <span class="plan-ribbon">Most Popular</span>
+              <div class="plan-head">
+                <div>
+                  <h3>6 Months</h3>
+                  <span class="plan-duration">180 days</span>
+                </div>
+                <span class="plan-icon lime"><svg class="icon"><use href="#i-flame"></use></svg></span>
+              </div>
+              <div class="plan-price"><span class="rupee">₹</span>6,500</div>
+              <p class="plan-per">₹1,083 / month · save 40%</p>
+              <ul class="plan-features">
+                <li><svg class="icon"><use href="#i-check"></use></svg> Everything in 3 Months</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Half-year transformation focus</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Bi-weekly progress check-ins</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> AI workout &amp; diet plan via your trainer</li>
+              </ul>
+              <a href="#location" class="btn btn-primary btn-block">Join at the gym</a>
+            </article>
+
+            <article class="plan-card glass reveal">
+              <div class="plan-head">
+                <div>
+                  <h3>Yearly</h3>
+                  <span class="plan-duration">365 days</span>
+                </div>
+                <span class="plan-icon lime"><svg class="icon"><use href="#i-star"></use></svg></span>
+              </div>
+              <div class="plan-price"><span class="rupee">₹</span>9,500</div>
+              <p class="plan-per">₹792 / month · save 56%</p>
+              <ul class="plan-features">
+                <li><svg class="icon"><use href="#i-check"></use></svg> Full year of unlimited access</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Best value per month</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Seasonal fitness assessments</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> 365-day consistency club</li>
+              </ul>
+              <a href="#location" class="btn btn-outline btn-block">Join at the gym</a>
+            </article>
+
+            <article class="plan-card glass plan-pt reveal delay-1">
+              <div class="plan-head">
+                <div>
+                  <h3>Personal Training</h3>
+                  <span class="plan-duration">1 Month · 30 days</span>
+                </div>
+                <span class="plan-icon magenta"><svg class="icon"><use href="#i-target"></use></svg></span>
+              </div>
+              <div class="plan-price"><span class="rupee">₹</span>5,000</div>
+              <p class="plan-per">1-on-1 coaching · 30 days</p>
+              <ul class="plan-features">
+                <li><svg class="icon"><use href="#i-check"></use></svg> Everything in standard access</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Dedicated personal trainer</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Custom workout &amp; diet plan</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Weekly progress review</li>
+              </ul>
+              <a href="#location" class="btn btn-outline btn-block">Train 1-on-1</a>
+            </article>
+
+            <article class="plan-card glass plan-pt reveal delay-2">
+              <div class="plan-head">
+                <div>
+                  <h3>Personal Training</h3>
+                  <span class="plan-duration">3 Months · 90 days</span>
+                </div>
+                <span class="plan-icon magenta"><svg class="icon"><use href="#i-target"></use></svg></span>
+              </div>
+              <div class="plan-price"><span class="rupee">₹</span>15,000</div>
+              <p class="plan-per">1-on-1 coaching · 90 days</p>
+              <ul class="plan-features">
+                <li><svg class="icon"><use href="#i-check"></use></svg> Everything in 1 Month PT</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> 90-day transformation roadmap</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Form coaching every session</li>
+                <li><svg class="icon"><use href="#i-check"></use></svg> Bi-weekly measurements &amp; reviews</li>
+              </ul>
+              <a href="#location" class="btn btn-outline btn-block">Train 1-on-1</a>
+            </article>
+          </div>
+
+          <p class="plans-note reveal">
+            <svg class="icon"><use href="#i-info"></use></svg>
+            Memberships are activated at the front desk. Visit us or call <a href="tel:+918088189471">+91 80881 89471</a> to get started.
+          </p>
+        </div>
+      </section>
+
+      <!-- LOCATION -->
+      <section class="section location-section" id="location">
+        <div class="container">
+          <div class="section-head reveal">
+            <div>
+              <p class="eyebrow">Find Us</p>
+              <h2 class="section-title">YOUR DAILY GRIND<br><span class="text-gradient-cyan">STARTS HERE.</span></h2>
+            </div>
+            <p class="section-lead">Walk in, scan the code, or call us — your next session is closer than you think.</p>
+          </div>
+
+          <div class="location-grid">
+            <div class="location-card glass reveal">
+              <div class="location-block">
+                <span class="location-icon lime"><svg class="icon"><use href="#i-pin"></use></svg></span>
+                <div>
+                  <span class="location-label">Gym Address</span>
+                  <h3>365 FITNESS</h3>
+                  <p>Marsandra, Yelahanka–Doddaballapura Main Road,<br>Near Arjun Hospital,<br>Bengaluru, Karnataka</p>
+                </div>
+              </div>
+
+              <div class="location-info-grid">
+                <a href="tel:+918088189471" class="location-info">
+                  <span class="location-icon cyan"><svg class="icon"><use href="#i-phone"></use></svg></span>
+                  <div><span class="location-label">Call the front desk</span><b>+91 80881 89471</b></div>
+                </a>
+                <a href="mailto:mithileshks983@gmail.com" class="location-info">
+                  <span class="location-icon magenta"><svg class="icon"><use href="#i-mail"></use></svg></span>
+                  <div><span class="location-label">Email us</span><b>mithileshks983@gmail.com</b></div>
+                </a>
+              </div>
+
+              <div class="location-quote">
+                <svg class="icon"><use href="#i-flame"></use></svg>
+                <p>“Your only bad workout is the one that didn’t happen.”</p>
+              </div>
+
+              <div class="location-actions">
+                <a href="https://maps.app.goo.gl/cXsUwXMPrY3kzMSR8?g_st=ac" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                  Open in Google Maps
+                  <svg class="icon"><use href="#i-arrow-up-right"></use></svg>
+                </a>
+                <a href="tel:+918088189471" class="btn btn-outline">
+                  <svg class="icon"><use href="#i-phone"></use></svg>
+                  Call the gym
+                </a>
+              </div>
+            </div>
+
+            <div class="qr-card glass reveal delay-1">
+              <div class="qr-frame">
+                <img src="/assets/location-qr.png" alt="QR code to open 365 FITNESS location in Google Maps" width="240" height="240" loading="lazy">
+                <span class="qr-corner tl"></span><span class="qr-corner tr"></span><span class="qr-corner bl"></span><span class="qr-corner br"></span>
+              </div>
+              <h3>Scan to navigate</h3>
+              <p>Open your phone camera and scan this code to launch Google Maps directions to 365 FITNESS.</p>
+              <div class="qr-meta"><span class="badge badge-active"><span class="badge-dot"></span>Open 365 days a year</span></div>
+              <span class="qr-url">maps.app.goo.gl/cXsUwXMPrY3kzMSR8</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="site-footer">
+      <div class="footer-watermark" aria-hidden="true">365 FITNESS</div>
+      <div class="container footer-grid">
+        <div class="footer-brand-col">
+          <a href="#home" class="brand">
+            <span class="brand-mark">365</span>
+            <span class="brand-text">FITNESS</span>
+          </a>
+          <p class="footer-tagline">365 Days of Dedication.</p>
+          <p class="footer-copy">More than a gym — a smarter, stronger place to show up for yourself every single day.</p>
+        </div>
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="#edge">The 365 Edge</a>
+          <a href="#plans">Membership Plans</a>
+          <a href="#location">Location</a>
+          <button type="button" class="footer-link-btn js-open-auth" data-role="owner">Staff Login</button>
+        </div>
+        <div class="footer-col">
+          <h4>Visit</h4>
+          <p>Marsandra, Yelahanka–Doddaballapura Main Road, Near Arjun Hospital, Bengaluru, Karnataka</p>
+          <a href="tel:+918088189471">+91 80881 89471</a>
+          <a href="mailto:mithileshks983@gmail.com">mithileshks983@gmail.com</a>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <p>&copy; <span id="yearNow">2026</span> 365 FITNESS. All rights reserved.</p>
+        <p class="footer-quote">“Push yourself, because no one else is going to do it for you.”</p>
+        <p class="footer-note">Owner &amp; Trainer access only · Clients are managed at the front desk.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+       DASHBOARD (Owner + Trainer)
+  ═══════════════════════════════════════════════════════════ -->
+  <div id="dashboardView" class="dashboard" hidden>
+    <header class="dash-topbar glass">
+      <div class="dash-topbar-left">
+        <button type="button" class="brand brand-btn" id="dashHomeBtn" aria-label="365 FITNESS dashboard home">
+          <span class="brand-mark">365</span>
+          <span class="brand-text">FITNESS</span>
+        </button>
+        <span class="role-badge" id="dashRoleBadge">Owner Dashboard</span>
+      </div>
+      <div class="dash-topbar-right">
+        <div class="dash-user-chip">
+          <span class="avatar avatar-sm" id="dashUserAvatar">M</span>
+          <div class="dash-user-chip-text">
+            <b id="dashUserName">—</b>
+            <span id="dashUserMeta">—</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">
+          <svg class="icon"><use href="#i-logout"></use></svg>
+          <span>Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="dash-shell">
+      <aside class="dash-side glass">
+        <div class="side-user">
+          <span class="avatar avatar-lg" id="sideAvatar">M</span>
+          <b id="sideName">—</b>
+          <span class="side-role" id="sideRole">—</span>
+          <span class="side-meta" id="sideMeta">—</span>
+        </div>
+
+        <nav class="dash-nav" id="ownerNav" aria-label="Owner navigation" hidden>
+          <button type="button" class="dash-nav-btn is-active" data-tab="overview">
+            <svg class="icon"><use href="#i-grid"></use></svg><span>Overview</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="clients">
+            <svg class="icon"><use href="#i-users"></use></svg><span>Clients</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="trainers">
+            <svg class="icon"><use href="#i-shield"></use></svg><span>Trainers</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="transactions">
+            <svg class="icon"><use href="#i-receipt"></use></svg><span>Transactions</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="ai">
+            <svg class="icon"><use href="#i-sparkles"></use></svg><span>AI Tools</span><span class="nav-pill">AI</span>
+          </button>
+        </nav>
+
+        <nav class="dash-nav" id="trainerNav" aria-label="Trainer navigation" hidden>
+          <button type="button" class="dash-nav-btn is-active" data-tab="overview">
+            <svg class="icon"><use href="#i-grid"></use></svg><span>Overview</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="clients">
+            <svg class="icon"><use href="#i-users"></use></svg><span>My Clients</span>
+          </button>
+          <button type="button" class="dash-nav-btn" data-tab="ai">
+            <svg class="icon"><use href="#i-sparkles"></use></svg><span>AI Tools</span><span class="nav-pill">AI</span>
+          </button>
+        </nav>
+
+        <div class="side-promo">
+          <span class="side-promo-icon"><svg class="icon"><use href="#i-brain"></use></svg></span>
+          <b>365 AI Coach</b>
+          <p>Workout, diet and BMI tools are ready when you are.</p>
+          <button type="button" class="btn btn-primary btn-sm btn-block js-goto-ai">Open AI Tools</button>
+        </div>
+
+        <div class="side-foot">365 FITNESS · v2.0</div>
+      </aside>
+
+      <main class="dash-main">
+        <section class="dash-panel" id="panel-overview" data-panel="overview">
+          <div id="overviewRoot"></div>
+        </section>
+
+        <section class="dash-panel" id="panel-clients" data-panel="clients" hidden>
+          <div id="clientsRoot"></div>
+        </section>
+
+        <section class="dash-panel" id="panel-trainers" data-panel="trainers" hidden>
+          <div id="trainersRoot"></div>
+        </section>
+
+        <section class="dash-panel" id="panel-transactions" data-panel="transactions" hidden>
+          <div id="transactionsRoot"></div>
+        </section>
+
+        <section class="dash-panel" id="panel-ai" data-panel="ai" hidden>
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">365 AI Coach</p>
+              <h2 class="panel-title">TRAIN SMARTER. <span class="text-gradient">EAT BETTER.</span></h2>
+              <p class="panel-sub">Three practical AI tools for you and your clients — built to work even without an internet connection.</p>
+            </div>
+          </div>
+
+          <div class="ai-tabs" role="tablist" aria-label="AI tools">
+            <button type="button" class="ai-tab is-active" role="tab" aria-selected="true" data-ai-tool="workout">
+              <span class="ai-tab-icon lime"><svg class="icon"><use href="#i-dumbbell"></use></svg></span>
+              <span><b>Workout Planner</b><em>7-day training split</em></span>
+            </button>
+            <button type="button" class="ai-tab" role="tab" aria-selected="false" data-ai-tool="diet">
+              <span class="ai-tab-icon cyan"><svg class="icon"><use href="#i-leaf"></use></svg></span>
+              <span><b>Diet Planner</b><em>Meals + macros</em></span>
+            </button>
+            <button type="button" class="ai-tab" role="tab" aria-selected="false" data-ai-tool="bmi">
+              <span class="ai-tab-icon magenta"><svg class="icon"><use href="#i-activity"></use></svg></span>
+              <span><b>BMI &amp; Progress</b><em>Track your trend</em></span>
+            </button>
+          </div>
+
+          <!-- WORKOUT -->
+          <div class="ai-pane" id="aiWorkout" data-ai-pane="workout">
+            <div class="ai-grid">
+              <form class="ai-form-card glass" id="workoutForm" novalidate>
+                <div class="ai-form-head">
+                  <span class="ai-form-icon lime"><svg class="icon"><use href="#i-dumbbell"></use></svg></span>
+                  <div><h3>Build a workout plan</h3><p>Customised to your goal, gear and body.</p></div>
+                </div>
+                <div class="field">
+                  <label for="workoutGoal">Fitness goal</label>
+                  <select id="workoutGoal" name="goal">
+                    <option value="weight_loss">Fat loss</option>
+                    <option value="muscle_gain" selected>Muscle gain</option>
+                    <option value="strength">Strength</option>
+                    <option value="endurance">Endurance</option>
+                    <option value="general_fitness">General fitness</option>
+                  </select>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="workoutExperience">Experience level</label>
+                    <select id="workoutExperience" name="experience">
+                      <option value="beginner">Beginner</option>
+                      <option value="intermediate" selected>Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="workoutEquipment">Equipment</label>
+                    <select id="workoutEquipment" name="equipment">
+                      <option value="bodyweight">Bodyweight only</option>
+                      <option value="home">Home gym (bands, bar)</option>
+                      <option value="dumbbells" selected>Dumbbells &amp; bench</option>
+                      <option value="full_gym">Full commercial gym</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <div class="label-row">
+                    <label for="workoutDays">Training days per week</label>
+                    <output for="workoutDays" id="workoutDaysOut" class="range-output">4 days</output>
+                  </div>
+                  <input type="range" id="workoutDays" name="days_per_week" min="2" max="6" step="1" value="4" class="range">
+                  <div class="range-ticks" aria-hidden="true"><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+                </div>
+                <div class="field">
+                  <label for="workoutInjuries">Injuries or limitations <span class="label-optional">optional</span></label>
+                  <textarea id="workoutInjuries" name="injuries" rows="2" maxlength="300" placeholder="e.g. left knee pain, lower back stiffness, none"></textarea>
+                </div>
+                <p class="form-error" id="workoutError" role="alert" hidden></p>
+                <button type="submit" class="btn btn-primary btn-block" id="workoutSubmitBtn">
+                  <svg class="icon"><use href="#i-sparkles"></use></svg>
+                  Build My Plan
+                </button>
+                <p class="ai-form-note"><svg class="icon"><use href="#i-shield"></use></svg> General fitness guidance — not medical advice.</p>
+              </form>
+
+              <div class="ai-result glass" id="workoutResult" aria-live="polite">
+                <div class="result-empty">
+                  <span class="result-empty-icon lime"><svg class="icon"><use href="#i-dumbbell"></use></svg></span>
+                  <h3>Your plan will appear here</h3>
+                  <p>Pick your goal, experience and equipment, then hit <strong>Build My Plan</strong>. You’ll get seven day-wise cards with sets, reps and rest.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- DIET -->
+          <div class="ai-pane" id="aiDiet" data-ai-pane="diet" hidden>
+            <div class="ai-grid">
+              <form class="ai-form-card glass" id="dietForm" novalidate>
+                <div class="ai-form-head">
+                  <span class="ai-form-icon cyan"><svg class="icon"><use href="#i-leaf"></use></svg></span>
+                  <div><h3>Build a diet plan</h3><p>Indian + international options for every meal.</p></div>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="dietGoal">Goal</label>
+                    <select id="dietGoal" name="goal">
+                      <option value="weight_loss">Fat loss</option>
+                      <option value="muscle_gain" selected>Muscle gain</option>
+                      <option value="maintenance">Maintenance</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="dietPreference">Dietary preference</label>
+                    <select id="dietPreference" name="dietary_preference">
+                      <option value="veg">Vegetarian</option>
+                      <option value="non_veg" selected>Non-vegetarian</option>
+                      <option value="vegan">Vegan</option>
+                      <option value="keto">Keto</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="dietCalories">Daily calorie target</label>
+                  <div class="input-suffix-wrap">
+                    <input type="number" id="dietCalories" name="calorie_target" min="1000" max="4500" step="50" value="2200" inputmode="numeric" required>
+                    <span class="input-suffix">kcal</span>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="dietAllergies">Allergies or foods to avoid <span class="label-optional">optional</span></label>
+                  <input type="text" id="dietAllergies" name="allergies" maxlength="400" placeholder="e.g. dairy, nuts, gluten, eggs">
+                  <div class="chip-row" aria-label="Quick allergy filters">
+                    <button type="button" class="chip js-allergy-chip" data-allergy="Dairy">Dairy</button>
+                    <button type="button" class="chip js-allergy-chip" data-allergy="Nuts">Nuts</button>
+                    <button type="button" class="chip js-allergy-chip" data-allergy="Gluten">Gluten</button>
+                    <button type="button" class="chip js-allergy-chip" data-allergy="Egg">Egg</button>
+                    <button type="button" class="chip js-allergy-chip" data-allergy="Soy">Soy</button>
+                  </div>
+                </div>
+                <p class="form-error" id="dietError" role="alert" hidden></p>
+                <button type="submit" class="btn btn-primary btn-block" id="dietSubmitBtn">
+                  <svg class="icon"><use href="#i-sparkles"></use></svg>
+                  Build My Diet
+                </button>
+                <p class="ai-form-note"><svg class="icon"><use href="#i-shield"></use></svg> General nutrition guidance — not medical advice.</p>
+              </form>
+
+              <div class="ai-result glass" id="dietResult" aria-live="polite">
+                <div class="result-empty">
+                  <span class="result-empty-icon cyan"><svg class="icon"><use href="#i-leaf"></use></svg></span>
+                  <h3>Your day of meals will appear here</h3>
+                  <p>Choose your goal, preference and calorie target. Every meal comes with an Indian and an international option plus calories and macros.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- BMI & PROGRESS -->
+          <div class="ai-pane" id="aiBmi" data-ai-pane="bmi" hidden>
+            <div class="ai-grid">
+              <div class="ai-form-stack">
+                <form class="ai-form-card glass" id="bmiForm" novalidate>
+                  <div class="ai-form-head">
+                    <span class="ai-form-icon magenta"><svg class="icon"><use href="#i-activity"></use></svg></span>
+                    <div><h3>BMI checker</h3><p>Height and weight in metric units.</p></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="bmiHeight">Height</label>
+                      <div class="input-suffix-wrap">
+                        <input type="number" id="bmiHeight" name="height_cm" min="80" max="250" step="0.1" placeholder="170" inputmode="decimal" required>
+                        <span class="input-suffix">cm</span>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label for="bmiWeight">Weight</label>
+                      <div class="input-suffix-wrap">
+                        <input type="number" id="bmiWeight" name="weight_kg" min="20" max="350" step="0.1" placeholder="70" inputmode="decimal" required>
+                        <span class="input-suffix">kg</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="form-error" id="bmiError" role="alert" hidden></p>
+                  <button type="submit" class="btn btn-primary btn-block" id="bmiSubmitBtn">
+                    <svg class="icon"><use href="#i-sparkles"></use></svg>
+                    Check My BMI
+                  </button>
+                </form>
+
+                <form class="ai-form-card glass" id="progressForm" novalidate>
+                  <div class="ai-form-head">
+                    <span class="ai-form-icon lime"><svg class="icon"><use href="#i-trend"></use></svg></span>
+                    <div><h3>Weekly progress tracker</h3><p>Log your weight once a week and watch the trend.</p></div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="progressDate">Date</label>
+                      <input type="date" id="progressDate" name="date" required>
+                    </div>
+                    <div class="field">
+                      <label for="progressWeight">Weight</label>
+                      <div class="input-suffix-wrap">
+                        <input type="number" id="progressWeight" name="weight_kg" min="20" max="350" step="0.1" placeholder="70.5" inputmode="decimal" required>
+                        <span class="input-suffix">kg</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="form-error" id="progressError" role="alert" hidden></p>
+                  <button type="submit" class="btn btn-outline btn-block" id="progressSubmitBtn">
+                    <svg class="icon"><use href="#i-plus"></use></svg>
+                    Log Weight
+                  </button>
+                  <p class="ai-form-note"><svg class="icon"><use href="#i-info"></use></svg> Entries are saved privately in this browser for this account.</p>
+                </form>
+              </div>
+
+              <div class="ai-result-stack">
+                <div class="ai-result glass" id="bmiResult" aria-live="polite">
+                  <div class="result-empty">
+                    <span class="result-empty-icon magenta"><svg class="icon"><use href="#i-activity"></use></svg></span>
+                    <h3>Know your number</h3>
+                    <p>Enter your height and weight to see your BMI, category, healthy weight range and practical next steps.</p>
+                  </div>
+                </div>
+                <div class="ai-result glass" id="progressChart" aria-live="polite">
+                  <div class="result-empty compact">
+                    <span class="result-empty-icon lime"><svg class="icon"><use href="#i-chart"></use></svg></span>
+                    <h3>Your trend line starts here</h3>
+                    <p>Log weight entries to see a trend chart and personalised suggestions.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <!-- CLIENT PROGRESS MODAL -->
-  <div class="modal hidden" id="progressModal">
-    <div class="modal-card glass progress-card">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow" style="margin-bottom:.25rem;">Client Progress</p>
-          <h3 id="progressModalTitle">Progress</h3>
+  <!-- ══════════════════════════════════════════════════════════
+       AUTH MODAL (Owner + Trainer only — NO customer login)
+  ═══════════════════════════════════════════════════════════ -->
+  <div class="modal" id="authModal" hidden aria-hidden="true">
+    <div class="modal-backdrop" data-close-modal="authModal"></div>
+    <div class="modal-dialog auth-dialog glass" role="dialog" aria-modal="true" aria-labelledby="authHeading">
+      <button type="button" class="modal-close" data-close-modal="authModal" aria-label="Close login">
+        <svg class="icon"><use href="#i-x"></use></svg>
+      </button>
+
+      <!-- Login view -->
+      <div id="authMain">
+        <div class="auth-brand">
+          <span class="brand-mark">365</span>
+          <span class="brand-text">FITNESS</span>
         </div>
-        <button class="icon-btn" id="closeProgressModal" type="button" aria-label="Close progress">&times;</button>
+        <p class="eyebrow">Staff access</p>
+        <h2 class="auth-heading" id="authHeading">WELCOME BACK.</h2>
+        <p class="auth-sub">Log in to manage clients, payments and AI-powered plans.</p>
+
+        <div class="auth-tabs" role="tablist" aria-label="Choose login role">
+          <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" data-auth-role="owner">
+            <svg class="icon"><use href="#i-shield"></use></svg> Owner
+          </button>
+          <button type="button" class="auth-tab" role="tab" aria-selected="false" data-auth-role="trainer">
+            <svg class="icon"><use href="#i-dumbbell"></use></svg> Trainer
+          </button>
+        </div>
+
+        <!-- Owner login -->
+        <form id="ownerLoginForm" class="auth-form" data-auth-form="owner" novalidate>
+          <div class="field">
+            <label for="ownerEmail">Owner email</label>
+            <div class="input-icon-wrap">
+              <svg class="icon"><use href="#i-mail"></use></svg>
+              <input type="email" id="ownerEmail" name="email" autocomplete="username" placeholder="owner@365fitness.com" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ownerPassword">Password</label>
+            <div class="input-icon-wrap has-action">
+              <svg class="icon"><use href="#i-lock"></use></svg>
+              <input type="password" id="ownerPassword" name="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button type="button" class="pw-toggle" aria-label="Show password" data-pw-toggle>
+                <svg class="icon"><use href="#i-eye"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="form-row-between">
+            <span class="form-hint">Full access to every client, trainer and report.</span>
+            <button type="button" class="text-btn js-forgot" data-role="owner">Forgot password?</button>
+          </div>
+          <p class="form-error" data-form-error role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block btn-lg">
+            Login as Owner
+            <svg class="icon"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </form>
+
+        <!-- Trainer login -->
+        <form id="trainerLoginForm" class="auth-form" data-auth-form="trainer" novalidate hidden>
+          <div class="field">
+            <label for="trainerEmployeeId">Employee ID</label>
+            <div class="input-icon-wrap">
+              <svg class="icon"><use href="#i-user"></use></svg>
+              <input type="text" id="trainerEmployeeId" name="employee_id" autocomplete="username" placeholder="e.g. EMP001" autocapitalize="characters" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="trainerPassword">Password</label>
+            <div class="input-icon-wrap has-action">
+              <svg class="icon"><use href="#i-lock"></use></svg>
+              <input type="password" id="trainerPassword" name="password" autocomplete="current-password" placeholder="Enter your password" required>
+              <button type="button" class="pw-toggle" aria-label="Show password" data-pw-toggle>
+                <svg class="icon"><use href="#i-eye"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="form-row-between">
+            <span class="form-hint"><svg class="icon"><use href="#i-check"></use></svg> Direct login with Employee ID — no OTP.</span>
+            <button type="button" class="text-btn js-forgot" data-role="trainer">Forgot password?</button>
+          </div>
+          <p class="form-error" data-form-error role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block btn-lg">
+            Login as Trainer
+            <svg class="icon"><use href="#i-arrow-right"></use></svg>
+          </button>
+        </form>
+
+        <div class="auth-note">
+          <svg class="icon"><use href="#i-info"></use></svg>
+          <p>Clients don’t log in here. Memberships are added and updated by the 365 FITNESS Owner or Trainer.</p>
+        </div>
       </div>
 
-      <form id="progressForm" class="form-grid" enctype="multipart/form-data">
-        <input type="hidden" name="customerId">
-        <label>Date <input name="entryDate" type="date" required class="input"></label>
-        <label>Weight (kg) <input name="weightKg" type="number" min="20" max="300" step="0.1" class="input" placeholder="72.5"></label>
-        <label>Body Fat (%) <input name="bodyFatPct" type="number" min="1" max="70" step="0.1" class="input" placeholder="18"></label>
-        <label>Chest (cm) <input name="chestCm" type="number" min="30" max="200" step="0.1" class="input"></label>
-        <label>Waist (cm) <input name="waistCm" type="number" min="30" max="200" step="0.1" class="input"></label>
-        <label>Hips (cm) <input name="hipsCm" type="number" min="30" max="200" step="0.1" class="input"></label>
-        <label>Arms (cm) <input name="armsCm" type="number" min="10" max="100" step="0.1" class="input"></label>
-        <label>Thighs (cm) <input name="thighsCm" type="number" min="20" max="120" step="0.1" class="input"></label>
-        <label class="progress-wide">Notes <input name="notes" class="input" maxlength="500" placeholder="Feeling stronger, clothes fitting better..."></label>
-        <label class="progress-wide">Progress photo <input name="photo" type="file" accept="image/*" class="input"></label>
-        <div class="form-actions">
-          <button type="button" class="btn btn-ghost" id="cancelProgressBtn">Close</button>
-          <button type="submit" class="btn btn-primary">Save Progress</button>
+      <!-- Forgot / reset password view -->
+      <div id="authRecovery" hidden>
+        <button type="button" class="text-btn recovery-back" id="recoveryBackBtn">
+          <svg class="icon"><use href="#i-chevron-left"></use></svg> Back to login
+        </button>
+        <div class="auth-brand">
+          <span class="brand-mark">365</span>
+          <span class="brand-text">FITNESS</span>
         </div>
-      </form>
-      <div id="progressMsg" class="msg"></div>
-      <div id="progressList" class="progress-list"><p class="muted">No progress entries yet.</p></div>
+        <p class="eyebrow">Account recovery</p>
+        <h2 class="auth-heading">RESET PASSWORD.</h2>
+        <p class="auth-sub">We’ll send a 6-digit code that expires in 15 minutes.</p>
+
+        <div id="forgotStep">
+          <div class="auth-tabs" role="tablist" aria-label="Recover which account">
+            <button type="button" class="auth-tab is-active" role="tab" aria-selected="true" data-forgot-role="owner">Owner</button>
+            <button type="button" class="auth-tab" role="tab" aria-selected="false" data-forgot-role="trainer">Trainer</button>
+          </div>
+          <form id="forgotRequestForm" class="auth-form" novalidate>
+            <div class="field">
+              <label for="forgotIdentifier" id="forgotIdentifierLabel">Owner email</label>
+              <div class="input-icon-wrap">
+                <svg class="icon"><use href="#i-mail"></use></svg>
+                <input type="text" id="forgotIdentifier" name="identifier" autocomplete="username" placeholder="owner@365fitness.com" required>
+              </div>
+            </div>
+            <p class="form-error" id="forgotError" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="forgotSubmitBtn">
+              Send Reset Code
+              <svg class="icon"><use href="#i-arrow-right"></use></svg>
+            </button>
+          </form>
+        </div>
+
+        <div id="resetStep" hidden>
+          <div class="reset-info" id="resetInfo"></div>
+          <div class="dev-code-box" id="devCodeBox" hidden>
+            <span>Development reset code</span>
+            <b id="devCodeValue">000000</b>
+            <em id="devCodeNote"></em>
+          </div>
+          <form id="resetPasswordForm" class="auth-form" novalidate>
+            <div class="field">
+              <label for="resetCode">6-digit reset code</label>
+              <div class="input-icon-wrap">
+                <svg class="icon"><use href="#i-shield"></use></svg>
+                <input type="text" id="resetCode" name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="resetNewPassword">New password</label>
+              <div class="input-icon-wrap has-action">
+                <svg class="icon"><use href="#i-lock"></use></svg>
+                <input type="password" id="resetNewPassword" name="new_password" autocomplete="new-password" placeholder="At least 6 characters" required>
+                <button type="button" class="pw-toggle" aria-label="Show password" data-pw-toggle>
+                  <svg class="icon"><use href="#i-eye"></use></svg>
+                </button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="resetConfirmPassword">Confirm new password</label>
+              <div class="input-icon-wrap">
+                <svg class="icon"><use href="#i-lock"></use></svg>
+                <input type="password" id="resetConfirmPassword" name="confirm_password" autocomplete="new-password" placeholder="Type it again" required>
+              </div>
+            </div>
+            <p class="form-error" id="resetError" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="resetSubmitBtn">
+              Update Password
+              <svg class="icon"><use href="#i-check"></use></svg>
+            </button>
+          </form>
+        </div>
+
+        <div id="recoverySuccess" hidden>
+          <div class="success-box">
+            <span class="success-icon"><svg class="icon"><use href="#i-check"></use></svg></span>
+            <h3>Password updated</h3>
+            <p id="recoverySuccessText">You can now log in with your new password.</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-block btn-lg" id="recoveryDoneBtn">Back to Login</button>
+        </div>
+      </div>
     </div>
   </div>
 
-  <div class="modal hidden" id="customerDetailsModal">
-    <div class="modal-card glass">
-      <div class="modal-head">
-        <div>
-          <p class="eyebrow" style="margin-bottom:.25rem;">Client Details</p>
-          <h3 id="customerDetailsTitle">Client</h3>
-        </div>
-        <button class="icon-btn" id="closeCustomerDetails" type="button" aria-label="Close details">&times;</button>
-      </div>
-      <div id="customerDetailsBody" class="details-body"></div>
-      <div class="form-actions">
-        <button type="button" class="btn btn-ghost" id="closeCustomerDetailsBtn">Close</button>
-      </div>
-    </div>
-  </div>
+  <!-- Dynamic modals -->
+  <div class="modal" id="clientModal" hidden aria-hidden="true"></div>
+  <div class="modal" id="trainerModal" hidden aria-hidden="true"></div>
+  <div class="modal" id="confirmModal" hidden aria-hidden="true"></div>
 
-  <div id="toast" class="toast"></div>
-  <script src="/js/api.js"></script>
-  <script src="/js/auth.js"></script>
-  <script src="/js/trainer.js"></script>
-  <script src="/js/owner.js"></script>
-  <script src="/js/help.js"></script>
-  <script src="/js/app.js"></script>
+  <!-- Toasts -->
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+  <script src="/js/api.js" defer></script>
+  <script src="/js/app.js" defer></script>
+  <script src="/js/clients.js" defer></script>
+  <script src="/js/ai.js" defer></script>
+  <script src="/js/owner.js" defer></script>
+  <script src="/js/trainer.js" defer></script>
+  <script src="/js/auth.js" defer></script>
 </body>
 </html>

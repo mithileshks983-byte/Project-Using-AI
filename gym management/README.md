@@ -1,325 +1,296 @@
-﻿# 365 FITNESS — Gym Management System
+# 365 FITNESS — AI-Powered Gym Management
 
-A complete gym management system built with **Node.js + Express + MySQL + plain HTML/CSS/JS**.
+A complete gym management system for **365 FITNESS**, Bengaluru — built with Node.js, Express, MySQL 8 and a dependency-free HTML/CSS/JS frontend. Dark glassmorphism UI with neon lime, cyan and magenta accents, a public landing page and separate **Owner** and **Trainer** dashboards with built-in AI coaching tools.
 
-## Roles
+> **365 Days of Dedication.**
 
-Only two login roles exist:
-
-| Role | Login | Access |
-|---|---|---|
-| Owner | Email + Password | Full access: all clients, all trainers, transactions, stats, AI tools |
-| Trainer | Employee ID + Password | Own assigned clients only, AI tools |
-
-**Customers/clients do not have login access.** They are created and managed by Owner or Trainer.
+---
 
 ## Features
 
-- 365 FITNESS branding with a dark, responsive neon UI and an animated background.
-- Owner dashboard: revenue, monthly income, pending renewals, active members, all-client management, transaction filters.
-- Click **View** on any client (including the Expiring and Expired filters) for a read-only detail card with contact, package, dates, payment, and progress access.
-- Owner can add, approve/reject, and delete trainer accounts.
-- Trainer dashboard: assigned clients, add/edit/delete, search, status badges, photo thumbnails.
-- Client photo upload via multer + live webcam capture fallback.
-- **Client progress tracking**: weight, body fat, chest/waist/hips/arms/thighs measurements, notes, and progress photos.
-- **Data export and backup**: CSV downloads for clients, transactions, trainers, progress, and packages, plus a full JSON backup.
-- AI Workout Planner, AI Diet Planner, and AI BMI Checker built into the chat widget.
-- **365 FITNESS AI help chat** available on every page from the bottom-right button. It uses Gemini or OpenAI when a key is configured, with a built-in local gym assistant as fallback.
-- Daily cron at 00:00 to update membership statuses automatically.
-- Multiple owner accounts for partnerships: any owner can add partners, edit owner details, change passwords, or remove other owners from the dashboard.
-- JWT authentication with Owner/Trainer role enforcement.
-- Password reset codes for Owner/Trainer only.
+### Public landing page
+- Hero section, live gym stats, membership plans (loaded from the database), the 365 Edge / AI bento section, management preview, location with Google Maps link + QR code, and footer.
+- No trainer profile cards or "Our Trainers" section by design.
+- Clients do **not** log in and there is no customer portal. Membership plans are sold in person at the gym.
 
-## Project Structure
+### Roles (only two)
+| Role | Login | Access |
+| --- | --- | --- |
+| **Owner** | Email + password | Everything: all clients across all trainers, trainer management, transactions, AI tools |
+| **Trainer** | Employee ID + password (direct login, **no OTP**) | Own clients only, own overview stats, AI tools |
 
-```text
+- Only the Owner and approved Trainers can add, update or delete clients.
+- Trainers can only see and manage clients assigned to them (enforced server-side).
+- Owner can add trainers, approve/reject their access and delete trainers without clients or payment history.
+
+### Owner dashboard
+- Stats cards: Total Revenue, Monthly Income, Pending Renewals, Active Members, Total Clients.
+- Revenue bar chart for the last 6 months, package mix breakdown, renewals needing attention, recent payments.
+- All-client management with search and filters (status, package, trainer), photo thumbnails, color-coded status badges, trainer assignment.
+- Trainers roster with client count, active clients, revenue, approve/reject/delete, last login.
+- Transaction history with filters (search, date range, package, trainer, type) and CSV export.
+
+### Trainer dashboard
+- Overview with own client counts, active/expiring/expired, client revenue and follow-up list.
+- Own-client roster with search/filter, photo thumbnails, status badges and quick renew/edit.
+
+### Client management
+- Membership auto-calculates `end_date = start_date + duration_days` and derives status automatically:
+  - `Expired`: end date has passed
+  - `Expiring Soon`: 0–5 days left (including expiry day)
+  - `Active`: more than 5 days left
+- Client photo capture live from webcam or upload from disk (JPG/PNG/WEBP/GIF, max 5 MB) stored in `public/uploads/customers/`.
+- Payment ledger: creating a client records a `New` transaction; changing the amount paid records an adjustment transaction (`Other`) so revenue always matches the total collected; deleting a client cascades their payments.
+
+### AI tools (Owner + Trainer)
+- **AI Workout Planner** — goal, experience, days/week, equipment and injuries produce a 7-day plan with warm-ups, exercises, sets/reps, rest days, progression and safety notes.
+- **AI Diet Planner** — goal, veg / non-veg / vegan / keto, calorie target and allergies produce a full day of meals (breakfast, lunch, dinner, snacks), each with an Indian and an international option, calories/macros and allergy-safe swaps.
+- **AI BMI & Progress Checker** — BMI score, category, healthy weight range and practical advice, plus a local weekly weight log with an SVG trend chart and pace suggestions (stored in the browser per user).
+- Plans can be downloaded as `.txt` from the result card.
+- Works **offline** with the built-in rule-based engine. Optionally add an OpenAI-compatible API key and the server will try the LLM first, falling back to the local engine on any error or missing key.
+
+### Membership expiry notifications
+- In-process cron via `node-cron` runs daily at **00:00** in `APP_TIMEZONE` (default `Asia/Kolkata`).
+- Recalculates every client's status, then sends reminders **5 days before expiry** and **on expiry day**.
+- Channels: email via Nodemailer (SMTP) and generic SMS / WhatsApp webhooks. Each reminder attempt is flagged per client per day, so retries and restarts never duplicate messages.
+- Renewing/updating the end date clears the flags so the new cycle gets fresh reminders.
+- An external scheduler can also trigger `GET /api/cron/expiry?key=<CRON_SECRET>` (or header `x-cron-key`).
+
+### Forgot / reset password (Owner + Trainer)
+- One-time 6-digit code, valid for 15 minutes, stored as a bcrypt hash in `password_resets`.
+- Delivered by email and/or configured webhooks. In non-production with no delivery channel configured, the API returns `dev_code` (and shows it in the reset dialog) for local testing.
+- Forgot-password responses are generic so account existence is not leaked.
+
+### Security
+- bcrypt password hashing (10 rounds), JWT auth (`Authorization: Bearer <token>`), Helmet security headers with a strict CSP, CORS allow-list, rate limiting on login and password-reset routes, server-side validation, parameterized SQL queries and role/ownership checks on every route.
+
+---
+
+## Tech stack
+
+- **Backend:** Node.js 18+, Express 4, mysql2, jsonwebtoken, bcryptjs, multer, helmet, cors, express-rate-limit, node-cron, nodemailer, dotenv
+- **Database:** MySQL 8+
+- **Frontend:** Plain HTML, CSS and vanilla JS — no build step, no framework
+- **QR code:** Static PNG at `public/assets/location-qr.png`
+
+---
+
+## Project structure
+
+```
 gym management/
-  server.js
-  schema.sql
-  package.json
-  .env.example
-  scripts/
-    seed.js
-    seed.sql
-    migrate.js
-  public/
-    index.html
-    css/styles.css
-    js/
-      api.js
-      app.js
-      auth.js
-      trainer.js
-      owner.js
-      help.js
-    uploads/
-      customers/
-      progress/
-  src/
-    config/db.js
-    config/ensureSchema.js
-    middleware/auth.js
-    routes/
-      auth.js
-      customers.js
-      owner.js
-      packages.js
-      ai.js
-    jobs/expiryJob.js
-    services/
-      notificationService.js
-      aiService.js
-    utils/helpers.js
+├── server.js                  # Express app, security, routes, static frontend, startup
+├── schema.sql                 # Full database schema (database + 6 tables)
+├── package.json
+├── .env.example               # Copy to .env
+├── scripts/
+│   ├── initDb.js              # npm run db:init  — creates DB + tables
+│   ├── seed.js                # npm run seed     — JS seed (truncates + resets IDs)
+│   ├── seed.sql               # Raw SQL seed (same data)
+│   ├── runSeedSql.js          # npm run seed:sql — runs seed.sql through mysql2
+│   └── check.js               # npm run check    — preflight check
+├── src/
+│   ├── config/db.js           # MySQL connection pool
+│   ├── middleware/            # JWT auth + rate limiters
+│   ├── routes/                # auth, customers, owner, packages, ai
+│   ├── services/              # notificationService, aiService
+│   ├── jobs/expiryJob.js      # Daily 00:00 status + reminder job
+│   └── utils/helpers.js       # dates, status, validation, timezone helpers
+└── public/
+    ├── index.html             # Landing + dashboards + auth modal + AI tools
+    ├── assets/                # favicon.svg, location-qr.png
+    ├── css/                   # base, landing, dashboard, ai, modals, responsive
+    ├── js/                    # api, app, clients, ai, owner, trainer, auth
+    └── uploads/customers/     # Client photos (created at runtime)
 ```
 
-## Setup on Windows
+---
 
-### 1. Install prerequisites
+## Local setup (Windows PowerShell / macOS / Linux)
 
-- Node.js 18+
-- MySQL 8+
+### 1. Requirements
+- Node.js 18 or newer
+- MySQL 8 server running locally (or any MySQL 8-compatible host)
 
 ### 2. Install dependencies
-
 ```powershell
 cd "gym management"
 npm install
 ```
+> If PowerShell blocks `npm.ps1` with an execution-policy error, use `npm.cmd` instead (e.g. `npm.cmd install`, `npm.cmd run seed`).
 
-### 3. Configure environment
-
+### 3. Create the database
+Create the `gym_management` database and tables with the helper script:
 ```powershell
 Copy-Item .env.example .env
+# Edit .env with your MySQL credentials (DB_USER, DB_PASSWORD, DB_PORT, ...)
+npm run db:init
 ```
-
-Set at minimum:
-
-```env
-PORT=3000
-JWT_SECRET=change_this_to_a_long_random_secret
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_mysql_password
-DB_NAME=gym_management
+`npm run db:init` connects as configured and runs `schema.sql`, which starts with:
+```sql
+CREATE DATABASE IF NOT EXISTS gym_management;
+USE gym_management;
 ```
+It is safe to run more than once.
 
-Optional: `AI_API_KEY`, and SMTP settings if you want password-reset codes emailed.
-
-### Setting up the real AI chat (Gemini or ChatGPT)
-
-The bottom-right **Ask 365 AI** button calls `POST /api/ai/help`. To use a real model, add **one** of these to `.env` and restart the server:
-
-```env
-# Option 1 - Google Gemini
-AI_PROVIDER=gemini
-GEMINI_API_KEY=your_gemini_api_key
-AI_CHAT_MODEL=gemini-2.0-flash
-
-# Option 2 - OpenAI / ChatGPT
-AI_PROVIDER=openai
-OPENAI_API_KEY=your_openai_api_key
-AI_CHAT_MODEL=gpt-4o-mini
-```
-
-`AI_API_KEY` also works as a shared key. Without a key, the chat still answers using the built-in local gym assistant and shows "Local assistant" in the panel.
-
-Get keys from:
-- Gemini: https://aistudio.google.com/app/apikey
-- OpenAI: https://platform.openai.com/api-keys
-
-### Password reset delivery
-
-Automated expiry reminders and payment-receipt messages have been removed. The only outbound messages the app sends are password-reset codes requested from the login screen. Configure SMTP if you want those delivered by email:
-
-```env
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=your_email@gmail.com
-SMTP_PASS=your_app_password
-MAIL_FROM=your_email@gmail.com
-```
-
-Without SMTP credentials, reset codes are written to the server console (useful for local testing).
-
-### 4. Create database and tables
-
+Alternatively, using the MySQL CLI:
 ```powershell
-mysql -u root -p < schema.sql
+Get-Content schema.sql -Raw | mysql -u root -p
+# or in cmd/bash: mysql -u root -p < schema.sql
 ```
 
-For an existing database that was created before progress tracking was added, run:
-
-```powershell
-npm run migrate
-```
-
-The server also runs this safe schema check on every startup.
-
-### 5. Seed required data
-
+### 4. Seed demo data
 ```powershell
 npm run seed
 ```
+The seed script **truncates every table first and resets AUTO_INCREMENT**, then inserts:
 
-Or with the MySQL CLI:
+- **Owner:** `Mithilesh K S` — `mithileshks983@gmail.com` / `MITHI`
+- **Trainer:** `EMP001` — `Mithilesh K S`, `mithileshks983@gmail.com`, `8088189471`, password `MITHI`, approved and verified
+- **Client:** `Mithilesh K S` assigned to `EMP001`, age 25, Male, phone/email above, no photo, `Monthly` package, `2026-12-03` → `2027-01-02`, paid `₹1,800`, status `Active`, no login password
+- **Packages:**
+  | Package | Duration | Price |
+  | --- | --- | --- |
+  | Monthly | 30 days | ₹1,800 |
+  | 3 Months | 90 days | ₹4,000 |
+  | 6 Months | 180 days | ₹6,500 |
+  | Yearly | 365 days | ₹9,500 |
+  | Personal Training 1 Month | 30 days | ₹5,000 |
+  | Personal Training 3 Months | 90 days | ₹15,000 |
+- **Transaction:** one `New` payment of ₹1,800 for the seeded client.
 
-```powershell
-mysql -u root -p gym_management < scripts/seed.sql
-```
+(`npm run seed:sql` runs the equivalent `scripts/seed.sql` file.)
 
-The seed truncates application tables and inserts only the required records:
-
-- **Owner:** `mithileshks983@gmail.com` / `MITHI`
-- **Trainer:** `EMP001` / `MITHI`
-- **Client:** Mithilesh K S, Monthly package, 2026-12-03 → 2027-01-02, ₹1800, Active
-- **Packages:** Monthly ₹1800, 3 Months ₹4000, 6 Months ₹6500, Yearly ₹9500, PT 1 Month ₹5000, PT 3 Months ₹15000
-- **Transaction:** one initial ₹1800 payment, type `New`
-
-### Client progress photos and measurements
-
-Open the Owner or Trainer dashboard and click **Progress** on a client row. Each entry can store:
-
-- Weight and body fat
-- Chest, waist, hips, arms, and thighs measurements
-- Notes
-- A progress photo
-
-Trainers can only see and update progress for their own assigned clients. Owners can access every client. Progress photos are stored in `public/uploads/progress/`.
-
-### Data export and backup
-
-The Owner dashboard has a **Data Export & Backup** panel:
-
-- CSV exports for clients, transactions, trainers, progress, and packages
-- Full JSON backup of all application tables (password hashes are excluded)
-
-CSV exports open in Excel/Google Sheets. The JSON backup can be used for safe offline copies and migrations.
-
-### 6. Start the server
-
+### 5. Start the server
 ```powershell
 npm start
+# development with auto-restart:
+npm run dev
 ```
+Open **http://localhost:3000**.
 
-Open `http://localhost:3000`.
-
-## Same Wi-Fi access
-
+Preflight check anytime:
 ```powershell
-ipconfig
+npm run check
 ```
 
-Allow port 3000 in Windows Firewall (Admin PowerShell):
+### Login
+- **Owner:** `mithileshks983@gmail.com` / `MITHI`
+- **Trainer:** Employee ID `EMP001` / `MITHI`
+- Clients have no login. The landing page buttons open the login modal for Owner/Trainer only.
 
-```powershell
-New-NetFirewallRule -DisplayName "365 FITNESS" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
-```
+---
 
-Then open `http://<PC-IP>:3000` from another device on the same Wi-Fi.
+## Environment variables (`.env`)
 
-## API
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `3000` | HTTP port |
+| `NODE_ENV` | `development` | `production` disables `dev_code` in forgot-password responses |
+| `APP_TIMEZONE` | `Asia/Kolkata` | Timezone for "today", statuses, monthly stats and the 00:00 cron |
+| `CORS_ORIGIN` | _(blank)_ | Comma-separated extra allowed browser origins |
+| `DB_HOST` / `DB_PORT` | `localhost` / `3306` | MySQL host and port |
+| `DB_USER` / `DB_PASSWORD` | `root` / _(blank)_ | MySQL credentials |
+| `DB_NAME` | `gym_management` | Database name |
+| `DB_SSL` / `DB_SSL_REJECT_UNAUTHORIZED` | `false` / `false` | TLS for hosted MySQL providers |
+| `JWT_SECRET` | _(example)_ | **Must** be a long random string in production |
+| `JWT_EXPIRES_IN` | `12h` | Session lifetime |
+| `CRON_SECRET` | _(blank)_ | Enables `GET /api/cron/expiry?key=...` when set |
+| `AI_API_KEY` | _(blank)_ | Optional OpenAI-compatible key; blank = offline engine |
+| `AI_API_BASE_URL` | `https://api.openai.com/v1` | Chat completions base URL |
+| `AI_MODEL` | `gpt-4o-mini` | Model name |
+| `AI_TIMEOUT_MS` | `20000` | LLM request timeout before falling back to local engine |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `MAIL_FROM` | _(blank / 587 / false)_ | Email for reset codes and expiry reminders |
+| `SMS_WEBHOOK_URL` / `SMS_WEBHOOK_TOKEN` | _(blank)_ | Generic SMS webhook (`POST { to, message, type, customer, meta }`, optional Bearer token) |
+| `WHATSAPP_WEBHOOK_URL` / `WHATSAPP_WEBHOOK_TOKEN` | _(blank)_ | Generic WhatsApp webhook (same payload) |
+| `NOTIFY_TIMEOUT_MS` | `10000` | Webhook timeout |
 
-- `POST /api/auth/owner/login`
-- `POST /api/auth/trainer/login`
-- `POST /api/auth/forgot-password`
-- `POST /api/auth/reset-password`
-- `GET /api/auth/me`
-- `GET/POST/PUT/DELETE /api/customers` (Owner/Trainer only; multipart photo upload)
-- `GET/POST /api/customers/:id/progress` (measurements + progress photo)
-- `DELETE /api/customers/:id/progress/:entryId`
-- `GET /api/owner/stats`
-- `GET /api/owner/transactions`
-- `GET/POST /api/owner/trainers`
-- `PATCH /api/owner/trainers/:id/status`
-- `DELETE /api/owner/trainers/:id` (blocked when clients or transactions are linked)
-- `GET/POST /api/owner/owners` (list or add partner owner accounts)
-- `PUT /api/owner/owners/:id` (edit owner name, email, or password)
-- `DELETE /api/owner/owners/:id` (cannot remove yourself or the last owner)
-- `GET /api/owner/customers`
-- `GET /api/owner/export/:type` (`clients`, `transactions`, `trainers`, `progress`, `packages`)
-- `GET /api/owner/backup` (full JSON backup)
-- `POST /api/owner/expiry/run` (refresh statuses now; no messages are sent)
-- `GET /api/packages`
-- `POST /api/ai/workout-plan` (public, rate-limited, used by chat)
-- `POST /api/ai/diet-plan` (public, rate-limited, used by chat)
-- `POST /api/ai/bmi-check` (public, rate-limited, used by chat)
-- `POST /api/ai/help` (public AI help chat, rate-limited)
-- `POST /api/ai/secure/workout-plan`, `/secure/diet-plan`, `/secure/bmi-check` (Owner/Trainer only)
+No AI key or SMTP/webhook setup is required for local use. Without SMTP, reset codes and notification summaries are logged to the console; in development the reset dialog shows the code (`dev_code`).
 
-There is intentionally **no customer login or customer portal endpoint**.
+---
 
-## Hosting for a permanent public URL
+## API reference
 
-Joining the app from outside the gym network requires a public URL. Two zero-cost approaches:
+All API responses are JSON. Protected routes expect `Authorization: Bearer <token>`. Dates use `YYYY-MM-DD`.
 
-### Cloudflare Tunnel (fastest, PC must stay on)
+### Public
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/health` | Health check + database status |
+| `GET` | `/api/public/stats` | `{ members, trainers, days: 365 }` for the landing page |
+| `GET` | `/api/packages` | Active membership packages |
 
-The public URL is permanent, but the app only works while the PC and tunnel are running.
+### Auth (Owner + Trainer only)
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/api/auth/owner/login` | `{ email, password }` → `{ token, user }` |
+| `POST` | `/api/auth/trainer/login` | `{ employee_id, password }` → `{ token, user }` (no OTP) |
+| `POST` | `/api/auth/forgot-password` | `{ role, identifier }` — `identifier` is owner email or trainer Employee ID/email |
+| `POST` | `/api/auth/reset-password` | `{ role, identifier, code, new_password }` |
+| `GET` | `/api/auth/me` | Current session user |
 
-1. Install `cloudflared` from https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
-2. Start the app: `npm start`
-3. Run: `cloudflared tunnel --url http://localhost:3000`
-4. Use the generated `https://...trycloudflare.com` URL, or create a named tunnel on a free Cloudflare account for a stable URL.
+There is intentionally **no** `/api/auth/customer/login` endpoint (returns 404).
 
-This gives HTTPS automatically, which is required for webcam access.
+### Clients (Owner: all; Trainer: own only)
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/customers` | List scoped clients (`?search=&status=&package_id=&trainer_id=` for owner) |
+| `GET` | `/api/customers/:id` | Client detail + payment history |
+| `POST` | `/api/customers` | Create client (`multipart/form-data`; fields `full_name, age, gender, phone, email, package_id, start_date, amount_paid, trainer_id?, photo?`) |
+| `PUT` / `PATCH` | `/api/customers/:id` | Update client (same fields + `remove_photo=true`) |
+| `DELETE` | `/api/customers/:id` | Delete client and cascade their transactions |
 
-### Render free tier + free MySQL
+### Owner
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/api/owner/stats` | Dashboard stats, 6-month revenue, package breakdown, attention list, recent payments |
+| `GET` | `/api/owner/customers` | All clients across trainers |
+| `GET` | `/api/owner/transactions` | Transaction history (`?search=&from=&to=&package_id=&trainer_id=&type=`) + summary |
+| `GET` | `/api/owner/trainers` | Trainer roster with client counts and revenue |
+| `POST` | `/api/owner/trainers` | Add trainer `{ name, employee_id, email?, phone?, password, status }` |
+| `PATCH` | `/api/owner/trainers/:id/status` | `{ status: 'pending' | 'approved' | 'rejected' }` |
+| `DELETE` | `/api/owner/trainers/:id` | Delete trainer (blocked with 409 if they have clients/payments) |
 
-Render hosts the Node app for free. Render does not provide MySQL, so use a free MySQL-compatible database:
+### AI (Owner + Trainer)
+| Method | Path | Body |
+| --- | --- | --- |
+| `POST` | `/api/ai/workout-plan` | `{ goal, experience, days_per_week, equipment, injuries? }` |
+| `POST` | `/api/ai/diet-plan` | `{ goal, dietary_preference, calorie_target, allergies? }` |
+| `POST` | `/api/ai/bmi-check` | `{ height_cm, weight_kg, history?: [{ date, weight_kg }] }` |
 
-- **Aiven for MySQL (free plan, 1 GB)** — recommended, full MySQL with TLS.
-- **TiDB Cloud Serverless (free)** — MySQL-compatible, but foreign-key behaviour can differ.
+### Scheduler
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` / `POST` | `/api/cron/expiry?key=<CRON_SECRET>` | Run status recalculation + reminders now (also accepts `x-cron-key` header) |
 
-The app creates all tables and the default membership packages automatically on first boot. You do not need a shell or a MySQL client.
+---
 
-#### 1. Create the free database
+## Membership expiry cron
 
-1. Sign up at https://aiven.io (or https://tidbcloud.com).
-2. Create a free MySQL service in the region closest to you (Singapore/Mumbai).
-3. Copy the host, port, database name, user, and password.
-4. Enable TLS/SSL in the service settings. Aiven requires it.
+- Schedule: **00:00 daily** in `APP_TIMEZONE` (`node-cron`), started with the server.
+- On startup the job also runs a catch-up check if today's check hasn't happened yet; reminder flags make it idempotent.
+- Reminder windows:
+  - **5 days before expiry** (`days_left = 5`) → "expires in 5 days" message
+  - **On expiry day** (`days_left = 0`) → "expires today" message
+- Status rules: `days_left < 0` → `Expired`, `days_left <= 5` → `Expiring Soon`, otherwise `Active`.
+- External fallback: the included GitHub Actions workflow `.github/workflows/daily-expiry.yml` calls `/api/cron/expiry` on a schedule; set the `CRON_SECRET` repository secret and update the URL to your deployment. You can also use cron-job.org or any scheduler.
 
-#### 2. Deploy with the Blueprint
+---
 
-The repo contains `render.yaml`. On Render:
+## Deployment notes
 
-1. Push this project to GitHub.
-2. In Render, choose **New → Blueprint** and connect the repo.
-3. Render reads `render.yaml` and asks for the database values. Enter:
-   - `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`
-   - `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD` — used once to create the first owner on an empty database. They do **not** change an existing password.
-4. Click **Apply**. `JWT_SECRET` and `CRON_SECRET` are generated automatically.
-5. Open the `https://<service>.onrender.com` URL and log in.
+- **Render Blueprint:** `render.yaml` in the repo root provisions a Node web service from the `gym management` folder. Provision a MySQL 8 database (Aiven, TiDB Cloud, Railway, etc.), enter the `DB_*` values, and set `JWT_SECRET`/`CRON_SECRET`. After the first deploy, run `npm run db:init` and `npm run seed` once against the hosted database (from your machine with `.env` pointing at it, or via a one-off shell) to create tables and the demo data. Change the seeded passwords immediately in production.
+- **Uploads:** client photos are stored on local disk under `public/uploads/customers/`. On ephemeral filesystems (e.g. Render free) use a persistent disk or object storage for production.
+- **AI:** leave `AI_API_KEY` blank to use the offline engine; set it (and optionally `AI_API_BASE_URL`, `AI_MODEL`) to enable LLM-enhanced plans with automatic fallback.
+- **Never commit `.env`, `node_modules/` or uploaded client photos** — all are listed in `.gitignore`.
 
-If you prefer a manual Web Service instead of the Blueprint:
+---
 
-- Root directory: `gym management`
-- Build command: `npm install`
-- Start command: `npm start`
-- Health check path: `/api/health`
-- Environment variables: `NODE_ENV=production`, `APP_TIMEZONE=Asia/Kolkata`, `DB_SSL=true`, the `DB_*` values, `JWT_SECRET`, and `CRON_SECRET`.
+## Brand & contact
 
-#### 3. Keep the daily expiry check running
+**365 FITNESS**
+Marsandra, Yelahanka–Doddaballapur Main Road, Near Arjun Hospital, Bengaluru, Karnataka
+Phone: +91 80881 89471 · Email: mithileshks983@gmail.com
+Google Maps: https://maps.app.goo.gl/cXsUwXMPrY3kzMSR8?g_st=ac
 
-The free Render instance sleeps after about 15 minutes of inactivity, so the in-process 00:00 cron may be skipped. Two safeguards are built in:
-
-- On the first API request after a wake-up, the app runs the check once for that day.
-- An external free scheduler can call the protected endpoint daily. For example, create a free job at https://cron-job.org:
-
-  ```
-  URL:    https://<service>.onrender.com/api/cron/expiry?key=<CRON_SECRET>
-  Schedule: 00:05 Asia/Kolkata, daily
-  ```
-
-The check is idempotent, so status updates are not duplicated.
-
-#### Free-tier limitations
-
-- The service sleeps; the first visit after idle can take 30–60 seconds.
-- Uploaded client/progress photos live on the instance's temporary disk and may disappear after a redeploy or restart. For permanent photo storage, add a paid Render disk or external storage such as Cloudinary.
-- Free MySQL plans have storage and connection limits. Check the provider's current limits.
-- For an always-on gym system, a small paid VPS or an Oracle Cloud Always Free VM is more reliable than a sleeping free instance.
-
-
+> "Your only bad workout is the one that didn't happen."

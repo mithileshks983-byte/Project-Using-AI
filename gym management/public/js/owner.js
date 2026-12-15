@@ -1,352 +1,948 @@
+/* ============================================================
+   365 FITNESS — Owner dashboard (overview, trainers, transactions)
+   Exposes: window.Owner
+   ============================================================ */
 (function () {
-  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  function money(v) { return '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  'use strict';
 
-  async function loadStats() {
-    const d = await API.get('/api/owner/stats');
-    document.getElementById('ownerStats').innerHTML = [
-      ['Active Members', Number(d.activeMembers || 0), `${Number(d.totalCustomers||0)} total clients`],
-      ['Pending Payments', Number(d.pendingPayments || 0), 'Clients with balance due'],
-      ['Pending Renewals', Number(d.pendingRenewals || 0), 'Expiring soon or expired memberships']
-    ].map(([label, value, sub]) => `
-      <div class="stat-card glass"><div class="stat-label">${label}</div><div class="stat-value">${esc(String(value))}</div><div class="stat-sub">${esc(sub)}</div></div>
-    `).join('');
+  const { escapeHtml, formatINR, formatCompactINR, request } = window.API;
+  const App = window.App;
+
+  const PAYMENT_TYPES = ['New', 'Renewal', 'Upgrade', 'Other'];
+
+  const state = {
+    overviewSeq: 0,
+    trainersSeq: 0,
+    txSeq: 0,
+    txTimer: null,
+    trainers: [],
+    txFilters: { from: '', to: '', package_id: '', trainer_id: '', type: '', search: '' },
+    txData: null,
+    initialised: false
+  };
+
+  function icon(name) {
+    return App.icon(name);
   }
 
-  async function loadPackages() {
-    const data = await API.get('/api/packages');
-    const sel = document.getElementById('txPackage');
-    const current = sel.value;
-    sel.innerHTML = '<option value="">All Packages</option>' + (data.packages||[]).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
-    sel.value = current;
+  function el(id) {
+    return document.getElementById(id);
   }
 
-  async function loadTransactions() {
-    const params = new URLSearchParams();
-    const from = document.getElementById('txFrom').value;
-    const to = document.getElementById('txTo').value;
-    const pkg = document.getElementById('txPackage').value;
-    const trainerId = document.getElementById('txTrainer')?.value || '';
-    const customer = document.getElementById('txCustomer').value.trim();
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
-    if (pkg) params.set('packageId', pkg);
-    if (trainerId) params.set('trainerId', trainerId);
-    if (customer) params.set('customer', customer);
-    const data = await API.get('/api/owner/transactions?' + params.toString());
-    const rows = data.transactions || [];
-    const tbody = document.getElementById('txTableBody');
-    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#9aa7b7;padding:2rem;">No transactions found.</td></tr>'; return; }
-    tbody.innerHTML = rows.map(t => `
-      <tr>
-        <td>${esc(String(t.payment_date).slice(0,16).replace('T',' '))}</td>
-        <td>${esc(t.customer_name)}</td>
-        <td>${esc(t.package_name)}</td>
-        <td>${esc(t.trainer_name)}</td>
-        <td>${esc(t.payment_type)}</td>
-        <td>${money(t.amount)}</td>
-      </tr>`).join('');
+  function greetingWord() {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  function firstName(name) {
+    const first = String(name || '').trim().split(/\s+/)[0] || 'Owner';
+    return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+
+  function skeletonCards(count = 3) {
+    return Array.from({ length: count })
+      .map(
+        () => `
+        <div class="dash-card">
+          <div class="skeleton skeleton-line" style="width: 38%; height: 16px;"></div>
+          <div class="skeleton skeleton-row" style="margin-top: 16px;"></div>
+          <div class="skeleton skeleton-row"></div>
+        </div>`
+      )
+      .join('');
+  }
+
+  /* ── OVERVIEW ───────────────────────────────────────────── */
+  function statCard({ label, value, sub, iconName, tone = '' }) {
+    return `
+      <div class="stat-card ${tone}">
+        <div class="stat-card-top">
+          <span class="stat-card-label">${escapeHtml(label)}</span>
+          <span class="stat-card-icon">${icon(iconName)}</span>
+        </div>
+        <div class="stat-card-value">${escapeHtml(value)}</div>
+        <div class="stat-card-sub">${sub}</div>
+      </div>
+    `;
+  }
+
+  function revenueChartMarkup(revenueByMonth, today) {
+    const list = Array.isArray(revenueByMonth) ? revenueByMonth : [];
+    if (!list.length) {
+      return `<div class="empty-state"><span class="empty-icon">${icon('chart')}</span><h4>No revenue data yet</h4><p>Add your first client payment to see monthly income here.</p></div>`;
+    }
+    const currentMonth = String(today || '').slice(0, 7);
+    const max = Math.max(...list.map((m) => Number(m.total) || 0), 1);
+    return `
+      <div class="bar-chart" role="img" aria-label="Revenue for the last ${list.length} months">
+        ${list
+          .map((m) => {
+            const total = Number(m.total) || 0;
+            const pct = total > 0 ? Math.max(6, Math.round((total / max) * 100)) : 0;
+            const isCurrent = m.month === currentMonth;
+            return `
+              <div class="bar-col${isCurrent ? ' is-current' : ''}" title="${escapeHtml(m.fullLabel || m.label)}: ${formatINR(total)}">
+                <span class="bar-value">${total > 0 ? escapeHtml(formatCompactINR(total)) : '—'}</span>
+                <div class="bar-track"><div class="bar-fill" style="--h: ${pct}%;"></div></div>
+                <span class="bar-label">${escapeHtml(m.label)}</span>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  function breakdownMarkup(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    const withClients = list.filter((r) => Number(r.clients) > 0);
+    if (!list.length) return '';
+    const maxClients = Math.max(...list.map((r) => Number(r.clients) || 0), 1);
+    return `
+      <div class="breakdown-list">
+        ${list
+          .slice(0, 6)
+          .map((row) => {
+            const clients = Number(row.clients) || 0;
+            const width = clients > 0 ? Math.max(4, Math.round((clients / maxClients) * 100)) : 0;
+            return `
+              <div class="breakdown-row">
+                <div class="breakdown-top">
+                  <b>${escapeHtml(row.package_name)}</b>
+                  <span>${clients} client${clients === 1 ? '' : 's'} · ${formatINR(row.revenue)}</span>
+                </div>
+                <div class="breakdown-bar"><i style="--w: ${width}%;"></i></div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+      ${withClients.length ? '' : '<p class="field-hint" style="margin-top: 10px;">No clients are assigned to packages yet.</p>'}
+    `;
+  }
+
+  function attentionMarkup(items) {
+    const list = Array.isArray(items) ? items : [];
+    if (!list.length) {
+      return `<div class="empty-state"><span class="empty-icon">${icon('check')}</span><h4>All caught up</h4><p>No memberships are expiring in the next 5 days.</p></div>`;
+    }
+    return `
+      <div class="attention-list">
+        ${list
+          .map((c) => {
+            const avatar = c.photo_path
+              ? `<span class="attention-avatar"><img src="${escapeHtml(c.photo_path)}" alt="Photo of ${escapeHtml(c.full_name)}" loading="lazy"></span>`
+              : `<span class="attention-avatar">${escapeHtml(App.initials(c.full_name))}</span>`;
+            const overdue = Number(c.days_left) < 0;
+            return `
+              <div class="attention-item">
+                ${avatar}
+                <div class="attention-info">
+                  <b>${escapeHtml(c.full_name)}</b>
+                  <span>${escapeHtml(c.package_name)} · ${escapeHtml(c.trainer_name)} · ends ${App.formatDate(c.end_date)}</span>
+                </div>
+                <div class="attention-actions">
+                  <span class="attention-days"${overdue ? ' style="color:#ff9aa3"' : ''}>${escapeHtml(App.daysLeftLabel(c.days_left))}</span>
+                  <button type="button" class="btn btn-outline btn-sm" data-action="edit-client" data-id="${c.id}">Renew</button>
+                </div>
+              </div>
+            `;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  function recentTransactionsMarkup(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) {
+      return `<div class="empty-state"><span class="empty-icon">${icon('receipt')}</span><h4>No payments yet</h4><p>Payments recorded when you add or renew a client will show up here.</p></div>`;
+    }
+    return `
+      <div class="table-wrap">
+        <table class="data-table" style="min-width: 480px;">
+          <thead>
+            <tr><th>Client</th><th>Package</th><th>Type</th><th style="text-align:right;">Amount</th></tr>
+          </thead>
+          <tbody>
+            ${list
+              .map(
+                (t) => `
+                <tr>
+                  <td>
+                    <span class="client-name" style="max-width: 150px;">${escapeHtml(t.customer_name)}</span>
+                    <span class="client-sub">${App.formatDate(t.payment_date)}</span>
+                  </td>
+                  <td><span style="font-size:0.8rem; color:#c7d2cd;">${escapeHtml(t.package_name)}</span></td>
+                  <td>${App.paymentBadge(t.payment_type)}</td>
+                  <td style="text-align:right;"><span class="amount-cell">${formatINR(t.amount)}</span></td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderOverview(stats) {
+    const root = el('overviewRoot');
+    if (!root) return;
+    const user = App.state.user || {};
+    const active = Number(stats.activeMembers) || 0;
+    const pending = Number(stats.pendingRenewals) || 0;
+    const total = Number(stats.totalClients) || 0;
+    const expiring = Number(stats.expiringSoon) || 0;
+    const expired = Number(stats.expired) || 0;
+    const activeOnly = Number(stats.activeClients) || 0;
+    const pendingApprovals = Number(stats.pendingTrainers) || 0;
+
+    root.innerHTML = `
+      <div class="welcome-strip">
+        <div>
+          <p class="eyebrow">Owner overview · ${App.formatDate(stats.today)}</p>
+          <h2>${greetingWord().toUpperCase()}, <span class="text-gradient">${escapeHtml(firstName(user.name))}.</span></h2>
+          <p>${total} client${total === 1 ? '' : 's'} on the floor · ${active} active member${active === 1 ? '' : 's'} · ${pending} renewal${pending === 1 ? '' : 's'} need attention · ${formatINR(stats.monthlyIncome)} collected this month.</p>
+        </div>
+        <div class="welcome-actions">
+          <button type="button" class="btn btn-primary" data-action="add-client">${icon('user-plus')} Add Client</button>
+          <button type="button" class="btn btn-glass" data-action="goto-clients">${icon('users')} All Clients</button>
+          <button type="button" class="btn btn-glass js-goto-ai">${icon('sparkles')} AI Tools</button>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        ${statCard({
+          label: 'Total Revenue',
+          value: formatINR(stats.totalRevenue),
+          sub: 'All recorded payments',
+          iconName: 'wallet',
+          tone: 'lime'
+        })}
+        ${statCard({
+          label: 'Monthly Income',
+          value: formatINR(stats.monthlyIncome),
+          sub: `Collected in ${App.formatDate(`${String(stats.today || '').slice(0, 7)}-01`, true).replace(/\s\d+$/, '')}`,
+          iconName: 'trend',
+          tone: 'cyan'
+        })}
+        ${statCard({
+          label: 'Pending Renewals',
+          value: String(pending),
+          sub: `${expiring} expiring soon · ${expired} expired`,
+          iconName: 'clock',
+          tone: 'amber'
+        })}
+        ${statCard({
+          label: 'Active Members',
+          value: String(active),
+          sub: `${activeOnly} active · ${expiring} expiring soon`,
+          iconName: 'flame',
+          tone: 'magenta'
+        })}
+        ${statCard({
+          label: 'Total Clients',
+          value: String(total),
+          sub: `${Number(stats.approvedTrainers) || 0} approved trainer${Number(stats.approvedTrainers) === 1 ? '' : 's'}${pendingApprovals ? ` · ${pendingApprovals} pending` : ''}`,
+          iconName: 'users',
+          tone: ''
+        })}
+      </div>
+
+      <div class="dash-grid">
+        <div class="dash-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">${icon('chart')} Revenue · last 6 months</h3>
+              <p class="card-sub">Monthly payment collections across all trainers.</p>
+            </div>
+            <button type="button" class="card-link" data-action="goto-transactions">View transactions ${icon('arrow-right')}</button>
+          </div>
+          ${revenueChartMarkup(stats.revenueByMonth, stats.today)}
+        </div>
+        <div class="dash-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title cyan">${icon('card')} Package mix</h3>
+              <p class="card-sub">Clients and revenue by membership plan.</p>
+            </div>
+          </div>
+          ${breakdownMarkup(stats.packageBreakdown)}
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <div class="dash-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">${icon('clock')} Renewals needing attention</h3>
+              <p class="card-sub">Expired or expiring within 5 days. Expiry reminders go out automatically.</p>
+            </div>
+            <button type="button" class="card-link" data-action="goto-clients">All clients ${icon('arrow-right')}</button>
+          </div>
+          ${attentionMarkup(stats.attention)}
+        </div>
+        <div class="dash-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title cyan">${icon('receipt')} Recent payments</h3>
+              <p class="card-sub">Latest five entries in the revenue ledger.</p>
+            </div>
+            <button type="button" class="card-link" data-action="goto-transactions">History ${icon('arrow-right')}</button>
+          </div>
+          ${recentTransactionsMarkup(stats.recentTransactions)}
+        </div>
+      </div>
+    `;
+  }
+
+  async function loadOverview() {
+    const root = el('overviewRoot');
+    if (!root) return;
+    const seq = ++state.overviewSeq;
+    root.innerHTML = `
+      <div class="welcome-strip">
+        <div>
+          <div class="skeleton skeleton-line" style="width: 160px; height: 12px;"></div>
+          <div class="skeleton skeleton-line" style="width: 320px; height: 34px; margin-top: 12px;"></div>
+          <div class="skeleton skeleton-line" style="width: 420px; max-width: 100%;"></div>
+        </div>
+      </div>
+      <div class="stat-grid">
+        ${Array.from({ length: 5 })
+          .map(
+            () => `<div class="stat-card"><div class="skeleton skeleton-line" style="width: 60%;"></div><div class="skeleton skeleton-line" style="width: 45%; height: 30px;"></div><div class="skeleton skeleton-line" style="width: 75%;"></div></div>`
+          )
+          .join('')}
+      </div>
+      <div class="dash-grid">${skeletonCards(2)}</div>
+      <div class="dash-grid">${skeletonCards(2)}</div>
+    `;
+    try {
+      const stats = await window.API.ownerStats();
+      if (seq !== state.overviewSeq) return;
+      renderOverview(stats);
+    } catch (err) {
+      if (seq !== state.overviewSeq) return;
+      root.innerHTML = `
+        <div class="dash-card">
+          <div class="empty-state">
+            <span class="empty-icon">${icon('alert')}</span>
+            <h3>Could not load the overview</h3>
+            <p>${escapeHtml(err.message || 'Please try again.')}</p>
+            <button type="button" class="btn btn-primary btn-sm" data-action="reload-overview">Try Again</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  /* ── TRAINERS ───────────────────────────────────────────── */
+  function trainerCardMarkup(t) {
+    const status = t.status || 'pending';
+    const lastLogin = t.last_login_at ? App.formatDateTime(t.last_login_at) : 'Never logged in';
+    const isSeedSelf = /EMP001/i.test(t.employee_id || '');
+    const actions = [];
+    if (status !== 'approved') {
+      actions.push(`<button type="button" class="btn btn-primary btn-sm" data-action="trainer-status" data-status="approved" data-id="${t.id}">${icon('check')} Approve</button>`);
+    }
+    if (status !== 'rejected') {
+      actions.push(`<button type="button" class="btn btn-glass btn-sm" data-action="trainer-status" data-status="rejected" data-id="${t.id}">${icon('x')} Reject</button>`);
+    }
+    actions.push(`<button type="button" class="btn btn-ghost btn-sm" data-action="delete-trainer" data-id="${t.id}" title="Delete trainer" aria-label="Delete ${escapeHtml(t.name)}">${icon('trash')} Delete</button>`);
+
+    return `
+      <article class="trainer-card is-${escapeHtml(status)}">
+        <div class="trainer-card-head">
+          <span class="avatar${App.avatarTone(t.id)}">${escapeHtml(App.initials(t.name))}</span>
+          <div class="trainer-card-id">
+            <b>${escapeHtml(t.name)}</b>
+            <span>${escapeHtml(t.employee_id)}${isSeedSelf ? ' · Head Trainer' : ''}</span>
+          </div>
+          ${App.trainerStatusBadge(status)}
+        </div>
+        <div class="trainer-meta">
+          <span>${icon('mail')} ${escapeHtml(t.email || 'No email on file')}</span>
+          <span>${icon('phone')} ${escapeHtml(t.phone || 'No phone on file')}</span>
+          <span>${icon('clock')} Last login: ${escapeHtml(lastLogin)}</span>
+        </div>
+        <div class="trainer-stats">
+          <div class="trainer-stat"><b>${Number(t.client_count) || 0}</b><span>Clients</span></div>
+          <div class="trainer-stat"><b>${Number(t.active_clients) || 0}</b><span>Active</span></div>
+          <div class="trainer-stat"><b>${escapeHtml(formatCompactINR(t.revenue))}</b><span>Revenue</span></div>
+        </div>
+        <div class="trainer-actions">${actions.join('')}</div>
+      </article>
+    `;
+  }
+
+  function renderTrainers() {
+    const root = el('trainersRoot');
+    if (!root) return;
+    const list = state.trainers;
+    const approved = list.filter((t) => t.status === 'approved').length;
+    const pending = list.filter((t) => t.status === 'pending').length;
+
+    root.innerHTML = `
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Team Management</p>
+          <h2 class="panel-title">TRAINERS <span class="text-gradient">ROSTER.</span></h2>
+          <p class="panel-sub">Add trainers, approve or reject access and keep an eye on each trainer's client load. Only approved trainers can log in with their Employee ID and password.</p>
+        </div>
+        <div class="panel-heading-actions">
+          <button type="button" class="btn btn-primary" data-action="add-trainer">${icon('plus')} Add Trainer</button>
+        </div>
+      </div>
+      <div class="dash-card" style="margin-bottom:16px;">
+        <div class="summary-bar" style="margin-bottom:0;">
+          <span class="summary-pill">Total trainers <b>${list.length}</b></span>
+          <span class="summary-pill lime"><span class="badge-dot"></span>Approved <b>${approved}</b></span>
+          <span class="summary-pill"><span class="badge-dot" style="color: var(--amber)"></span>Pending <b>${pending}</b></span>
+        </div>
+      </div>
+      ${
+        list.length
+          ? `<div class="trainer-grid">${list.map(trainerCardMarkup).join('')}</div>`
+          : `<div class="dash-card"><div class="empty-state"><span class="empty-icon">${icon('shield')}</span><h3>No trainers yet</h3><p>Add your first trainer so clients can be assigned and managed.</p><button type="button" class="btn btn-primary btn-sm" data-action="add-trainer">${icon('plus')} Add Trainer</button></div></div>`
+      }
+    `;
   }
 
   async function loadTrainers() {
-    const data = await API.get('/api/owner/trainers');
-    const rows = data.trainers || [];
-    const txTrainer = document.getElementById('txTrainer');
-    if (txTrainer) {
-      const cur = txTrainer.value;
-      txTrainer.innerHTML = '<option value="">All Trainers</option>' + rows.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('');
-      txTrainer.value = cur;
+    const root = el('trainersRoot');
+    if (!root) return;
+    const seq = ++state.trainersSeq;
+    root.innerHTML = `
+      <div class="dash-card">${skeletonCards(1)}</div>
+    `;
+    try {
+      const data = await window.API.trainers();
+      if (seq !== state.trainersSeq) return;
+      state.trainers = Array.isArray(data.trainers) ? data.trainers : [];
+      App.state.trainers = state.trainers;
+      window.Clients.setTrainers(state.trainers);
+      renderTrainers();
+    } catch (err) {
+      if (seq !== state.trainersSeq) return;
+      root.innerHTML = `
+        <div class="dash-card">
+          <div class="empty-state">
+            <span class="empty-icon">${icon('alert')}</span>
+            <h3>Could not load trainers</h3>
+            <p>${escapeHtml(err.message || 'Please try again.')}</p>
+            <button type="button" class="btn btn-primary btn-sm" data-action="reload-trainers">Try Again</button>
+          </div>
+        </div>
+      `;
     }
-    const tbody = document.getElementById('ownerTrainerTableBody');
-    if (!rows.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#9aa7b7;padding:2rem;">No trainers found.</td></tr>'; return; }
-    tbody.innerHTML = rows.map(t => `
-      <tr>
-        <td>${esc(t.employee_id)}</td>
-        <td>${esc(t.name)}</td>
-        <td>${esc(t.email)}</td>
-        <td><span class="badge ${t.status === 'approved' ? 'badge-active' : t.status === 'pending' ? 'badge-soon' : 'badge-expired'}">${esc(t.status)}</span></td>
-        <td><div class="actions">
-          ${t.status !== 'approved' ? `<button class="btn btn-primary btn-sm" data-trainer-status="${t.id}" data-status="approved">Approve</button>` : ''}
-          ${t.status !== 'rejected' ? `<button class="btn btn-ghost btn-sm" data-trainer-status="${t.id}" data-status="rejected">Reject</button>` : ''}
-          <button class="btn btn-ghost btn-sm" data-trainer-reset="${t.id}" data-name="${esc(t.name)}" style="color:#00d4ff;">Reset Password</button>
-          <button class="btn btn-ghost btn-sm" data-trainer-edit="${t.id}" data-name="${esc(t.name)}" style="color:#00d4ff;">Edit</button>
-          <button class="btn btn-ghost btn-sm" data-trainer-delete="${t.id}" data-name="${esc(t.name)}" style="color:#ff9aa2;">Delete</button>
-        </div></td>
-      </tr>`).join('');
   }
 
-  let ownersCache = [];
+  function openTrainerModal() {
+    const modal = el('trainerModal');
+    if (!modal) return;
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-close-modal="trainerModal"></div>
+      <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="trainerModalTitle">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">New Team Member</p>
+            <h2 class="modal-title" id="trainerModalTitle">ADD TRAINER</h2>
+            <p class="modal-sub">Trainers log in directly with their Employee ID and password — no OTP.</p>
+          </div>
+          <button type="button" class="modal-close" data-close-modal="trainerModal" aria-label="Close form">${icon('x')}</button>
+        </div>
+        <form id="trainerForm" novalidate>
+          <div class="modal-body">
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="trainerName">Full name</label>
+                <input type="text" id="trainerName" name="name" maxlength="120" placeholder="e.g. Arjun Sharma" required autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="trainerEmployeeId">Employee ID</label>
+                <input type="text" id="trainerEmployeeId" name="employee_id" maxlength="20" placeholder="e.g. EMP002" required autocomplete="off" autocapitalize="characters" style="text-transform: uppercase;">
+                <span class="field-hint">3–20 letters, numbers, hyphen or underscore.</span>
+              </div>
+              <div class="field">
+                <label for="trainerStatus">Account status</label>
+                <select id="trainerStatus" name="status">
+                  <option value="approved" selected>Approved — can log in now</option>
+                  <option value="pending">Pending — approve later</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="trainerEmail">Email <span class="label-optional">optional</span></label>
+                <input type="email" id="trainerEmail" name="email" maxlength="150" placeholder="trainer@365fitness.com" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="trainerPhone">Phone <span class="label-optional">optional</span></label>
+                <input type="tel" id="trainerPhone" name="phone" maxlength="20" placeholder="10-digit mobile number" autocomplete="off">
+              </div>
+              <div class="field span-2">
+                <label for="trainerPassword">Temporary password</label>
+                <input type="password" id="trainerPassword" name="password" maxlength="72" placeholder="At least 6 characters" autocomplete="new-password" required>
+                <span class="field-hint">Share this securely with the trainer. They can change it via “Forgot password?”.</span>
+              </div>
+            </div>
+            <p class="form-error" id="trainerFormError" role="alert" hidden></p>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" data-close-modal="trainerModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="trainerSubmitBtn">${icon('plus')} Add Trainer</button>
+          </div>
+        </form>
+      </div>
+    `;
+    App.openModal('trainerModal');
 
-  async function loadOwners() {
-    const tbody = document.getElementById('ownerOwnerTableBody');
-    if (!tbody) return;
-    try {
-      const data = await API.get('/api/owner/owners');
-      const rows = data.owners || [];
-      ownersCache = rows;
-      const me = API.getUser();
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#9aa7b7;padding:2rem;">No owner accounts found.</td></tr>';
-        return;
+    const form = el('trainerForm');
+    const errorEl = el('trainerFormError');
+    if (!form) return;
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
       }
-      tbody.innerHTML = rows.map(o => {
-        const isMe = me && (Number(o.id) === Number(me.id) || String(o.email).toLowerCase() === String(me.email).toLowerCase());
-        return `
-          <tr>
-            <td>${esc(o.name)}${isMe ? ' <span class="badge badge-active">You</span>' : ''}</td>
-            <td>${esc(o.email)}</td>
-            <td>${esc(o.phone || '-')}</td>
-            <td><span class="badge">${esc(o.role || 'Partner')}</span></td>
-            <td>${esc(String(o.created_at).slice(0,10))}</td>
-            <td><div class="actions">
-              <button class="btn btn-ghost btn-sm" data-owner-edit="${o.id}">Edit</button>
-              ${isMe
-                ? '<span class="muted owner-lock-note">Current account</span>'
-                : `<button class="btn btn-ghost btn-sm" data-owner-remove="${o.id}" data-name="${esc(o.name)}" style="color:#ff9aa2;">Remove</button>`}
-            </div></td>
-          </tr>`;
-      }).join('');
-    } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#ff9aa2;padding:2rem;">${esc(err.message)}</td></tr>`;
-    }
+      const showError = (message) => {
+        if (errorEl) {
+          errorEl.textContent = message;
+          errorEl.hidden = false;
+        } else {
+          App.toast(message, 'error');
+        }
+      };
+
+      const payload = {
+        name: (el('trainerName').value || '').trim(),
+        employee_id: (el('trainerEmployeeId').value || '').trim().toUpperCase(),
+        email: (el('trainerEmail').value || '').trim(),
+        phone: (el('trainerPhone').value || '').trim(),
+        password: el('trainerPassword').value || '',
+        status: el('trainerStatus').value || 'approved'
+      };
+
+      if (payload.name.length < 2) return showError('Enter the trainer’s full name.');
+      if (!/^[A-Z0-9][A-Z0-9_-]{2,19}$/.test(payload.employee_id)) return showError('Employee ID must be 3–20 characters: letters, numbers, hyphen or underscore.');
+      if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(payload.email)) return showError('Enter a valid email address or leave it blank.');
+      if (payload.phone && !/^\+?\d{7,15}$/.test(payload.phone.replace(/[\s\-().]/g, ''))) return showError('Enter a valid phone number or leave it blank.');
+      if (payload.password.length < 6) return showError('Password must be at least 6 characters.');
+      if (payload.password.length > 72) return showError('Password must be at most 72 characters.');
+
+      const btn = el('trainerSubmitBtn');
+      App.setButtonLoading(btn, true);
+      try {
+        if (!payload.email) delete payload.email;
+        if (!payload.phone) delete payload.phone;
+        const res = await window.API.addTrainer(payload);
+        App.closeModal('trainerModal');
+        App.toast(res.message || 'Trainer added.', 'success');
+        await refreshAfterTrainerChange();
+      } catch (err) {
+        showError(err.message || 'Could not add the trainer.');
+        App.setButtonLoading(btn, false);
+      }
+    });
   }
 
-  function resetOwnerForm() {
-    const form = document.getElementById('addOwnerForm');
-    if (!form) return;
-    form.reset();
-    form.elements.ownerId.value = '';
-    form.classList.add('hidden');
-    document.getElementById('ownerFormTitle').textContent = 'Add Owner';
-    document.getElementById('saveOwnerBtn').textContent = 'Save Owner';
-    document.getElementById('ownerPasswordHint').textContent = 'Required for a new owner';
-    form.elements.password.required = true;
-  }
-
-  function openOwnerForm(owner) {
-    const form = document.getElementById('addOwnerForm');
-    if (!form) return;
-    form.reset();
-    const msg = document.getElementById('addOwnerMsg');
-    msg.className = 'msg'; msg.textContent = '';
-    if (owner) {
-      form.elements.ownerId.value = owner.id;
-      form.elements.name.value = owner.name;
-      form.elements.email.value = owner.email;
-      form.elements.phone.value = owner.phone || '';
-      form.elements.role.value = owner.role || 'Partner';
-      form.elements.password.required = false;
-      document.getElementById('ownerFormTitle').textContent = 'Edit Owner Details';
-      document.getElementById('saveOwnerBtn').textContent = 'Update Owner';
-      document.getElementById('ownerPasswordHint').textContent = 'Leave blank to keep the current password';
-    } else {
-      form.elements.ownerId.value = '';
-      form.elements.password.required = true;
-      document.getElementById('ownerFormTitle').textContent = 'Add Owner';
-      document.getElementById('saveOwnerBtn').textContent = 'Save Owner';
-      document.getElementById('ownerPasswordHint').textContent = 'Required for a new owner';
-    }
-    form.classList.remove('hidden');
-    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    form.elements.name.focus();
-  }
-
-  function setExportMsg(id, text, type) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (!text) { el.className = 'msg'; el.textContent = ''; return; }
-    el.className = 'msg ' + (type === 'success' ? 'success' : 'error');
-    el.textContent = text;
-  }
-
-  async function handleExport(type) {
-    setExportMsg('exportMsg', '', '');
+  async function refreshAfterTrainerChange() {
     try {
-      await API.download(`/api/owner/export/${type}`, `365fitness-${type}.csv`);
-      setExportMsg('exportMsg', `${type} export downloaded.`, 'success');
+      const data = await window.API.trainers();
+      state.trainers = Array.isArray(data.trainers) ? data.trainers : [];
+      App.state.trainers = state.trainers;
+      window.Clients.setTrainers(state.trainers);
+    } catch {
+      /* keep previous list if refresh fails */
+    }
+    if (App.state.tab === 'trainers') renderTrainers();
+  }
+
+  async function setTrainerStatus(id, status, btn) {
+    const trainer = state.trainers.find((t) => Number(t.id) === Number(id));
+    const outcome = status === 'approved' ? 'approved' : 'rejected';
+    App.setButtonLoading(btn, true);
+    try {
+      const res = await window.API.setTrainerStatus(id, status);
+      App.toast(res.message || `${trainer ? trainer.name : 'Trainer'} ${outcome}.`, 'success');
+      await refreshAfterTrainerChange();
     } catch (err) {
-      setExportMsg('exportMsg', err.message, 'error');
+      App.toast(err.message || 'Could not update the trainer status.', 'error');
+      App.setButtonLoading(btn, false);
     }
   }
 
-  async function handleBackup() {
-    setExportMsg('exportMsg', '', '');
+  async function deleteTrainer(id) {
+    const trainer = state.trainers.find((t) => Number(t.id) === Number(id));
+    const name = trainer ? trainer.name : 'this trainer';
+    const ok = await App.confirm({
+      title: 'Delete trainer account?',
+      message: `${name}${trainer ? ` (${trainer.employee_id})` : ''} will lose access permanently. Trainers with clients or payment history cannot be deleted until their clients are reassigned.`,
+      confirmText: 'Delete Trainer',
+      cancelText: 'Keep Trainer',
+      danger: true
+    });
+    if (!ok) return;
     try {
-      await API.download('/api/owner/backup', '365fitness-backup.json');
-      setExportMsg('exportMsg', 'Full backup downloaded.', 'success');
+      const res = await window.API.deleteTrainer(id);
+      App.toast(res.message || 'Trainer account deleted.', 'success');
+      await refreshAfterTrainerChange();
     } catch (err) {
-      setExportMsg('exportMsg', err.message, 'error');
+      App.toast(err.message || 'Could not delete the trainer.', 'error');
     }
+  }
+
+  /* ── TRANSACTIONS ───────────────────────────────────────── */
+  function buildTransactionsShell() {
+    const root = el('transactionsRoot');
+    if (!root) return;
+    const f = state.txFilters;
+    const trainers = state.trainers;
+    const packages = (App.state.packages && App.state.packages.length
+      ? App.state.packages
+      : [
+          { id: 1, name: 'Monthly' },
+          { id: 2, name: '3 Months' },
+          { id: 3, name: '6 Months' },
+          { id: 4, name: 'Yearly' },
+          { id: 5, name: 'Personal Training 1 Month' },
+          { id: 6, name: 'Personal Training 3 Months' }
+        ]);
+
+    const pkgOptions = packages
+      .map((p) => `<option value="${p.id}"${String(f.package_id) === String(p.id) ? ' selected' : ''}>${escapeHtml(p.name)}</option>`)
+      .join('');
+    const trainerOptions = trainers
+      .map((t) => `<option value="${t.id}"${String(f.trainer_id) === String(t.id) ? ' selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.employee_id)})</option>`)
+      .join('');
+    const typeOptions = PAYMENT_TYPES.map((type) => `<option value="${type}"${f.type === type ? ' selected' : ''}>${type}</option>`).join('');
+
+    root.innerHTML = `
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Revenue Ledger</p>
+          <h2 class="panel-title">TRANSACTION <span class="text-gradient-cyan">HISTORY.</span></h2>
+          <p class="panel-sub">Every payment recorded across all trainers. Filter by date, package, trainer or payment type, then export the result as CSV.</p>
+        </div>
+        <div class="panel-heading-actions">
+          <button type="button" class="btn btn-outline" data-action="export-csv">${icon('download')} Export CSV</button>
+        </div>
+      </div>
+
+      <div class="dash-card">
+        <div class="toolbar">
+          <div class="field field-search">
+            <label for="txSearch">Search client</label>
+            <div class="input-search">
+              ${icon('search')}
+              <input type="search" id="txSearch" placeholder="Name, phone or email" value="${escapeHtml(f.search)}" autocomplete="off">
+            </div>
+          </div>
+          <div class="field field-narrow">
+            <label for="txFrom">From</label>
+            <input type="date" id="txFrom" value="${escapeHtml(f.from)}">
+          </div>
+          <div class="field field-narrow">
+            <label for="txTo">To</label>
+            <input type="date" id="txTo" value="${escapeHtml(f.to)}">
+          </div>
+          <div class="field field-narrow">
+            <label for="txPackage">Package</label>
+            <select id="txPackage"><option value="">All packages</option>${pkgOptions}</select>
+          </div>
+          <div class="field field-narrow">
+            <label for="txTrainer">Trainer</label>
+            <select id="txTrainer"><option value="">All trainers</option>${trainerOptions}</select>
+          </div>
+          <div class="field field-narrow">
+            <label for="txType">Type</label>
+            <select id="txType"><option value="">All types</option>${typeOptions}</select>
+          </div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-glass btn-sm" data-action="reset-tx-filters">${icon('refresh')} Reset</button>
+          </div>
+        </div>
+        <div class="summary-bar" id="txSummary"></div>
+        <div id="txTableWrap">${skeletonCards(1)}</div>
+      </div>
+    `;
+  }
+
+  function renderTransactions(data) {
+    const summaryEl = el('txSummary');
+    const wrap = el('txTableWrap');
+    if (!summaryEl || !wrap) return;
+    const list = Array.isArray(data.transactions) ? data.transactions : [];
+    const summary = data.summary || { count: list.length, total: 0 };
+
+    summaryEl.innerHTML = `
+      <span class="summary-pill">Showing <b>${Number(summary.count) || 0}</b> transaction${Number(summary.count) === 1 ? '' : 's'}</span>
+      <span class="summary-pill lime">Total collected <b>${formatINR(summary.total)}</b></span>
+      ${
+        list.length
+          ? `<span class="summary-pill cyan">Average payment <b>${formatINR((Number(summary.total) || 0) / Math.max(1, Number(summary.count) || 1))}</b></span>`
+          : ''
+      }
+    `;
+
+    if (!list.length) {
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <span class="empty-icon">${icon('receipt')}</span>
+          <h3>No transactions match these filters</h3>
+          <p>Try widening the date range or resetting the filters.</p>
+          <button type="button" class="btn btn-outline btn-sm" data-action="reset-tx-filters">Reset Filters</button>
+        </div>
+      `;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Client</th>
+              <th>Package</th>
+              <th>Trainer</th>
+              <th>Type</th>
+              <th style="text-align: right;">Amount</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list
+              .map((t) => {
+                const client = { id: t.customer_id, full_name: t.customer_name, photo_path: t.customer_photo || null };
+                return `
+                  <tr>
+                    <td class="cell-nowrap">
+                      <span class="membership-dates">${App.formatDate(t.payment_date, true)}</span>
+                      <span class="membership-days">${escapeHtml(App.formatDateTime(t.payment_date).split(', ').pop() || '')}</span>
+                    </td>
+                    <td>
+                      <div class="client-cell" style="min-width: 170px;">
+                        ${App.customerAvatar(client)}
+                        <div style="min-width: 0;">
+                          <span class="client-name" style="max-width: 180px;">${escapeHtml(t.customer_name)}</span>
+                          <span class="client-sub">${escapeHtml(t.customer_phone || '')}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span style="font-size:0.82rem; font-weight:600;">${escapeHtml(t.package_name)}</span></td>
+                    <td><span class="trainer-chip">${escapeHtml(t.trainer_name)} <small>${escapeHtml(t.trainer_employee_id || '')}</small></span></td>
+                    <td>${App.paymentBadge(t.payment_type)}</td>
+                    <td style="text-align: right;"><span class="amount-cell">${formatINR(t.amount)}</span></td>
+                    <td><span style="font-size:0.78rem; color: var(--muted);">${t.notes ? escapeHtml(t.notes) : '—'}</span></td>
+                  </tr>
+                `;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function loadTransactionData() {
+    const wrap = el('txTableWrap');
+    if (!wrap) return;
+    const seq = ++state.txSeq;
+    try {
+      const data = await window.API.transactions(state.txFilters);
+      if (seq !== state.txSeq) return;
+      state.txData = data;
+      if (data && data.filters) {
+        // Keep filters aligned with what the server actually applied.
+        state.txFilters = {
+          from: data.filters.from || '',
+          to: data.filters.to || '',
+          package_id: data.filters.package_id ? String(data.filters.package_id) : '',
+          trainer_id: data.filters.trainer_id ? String(data.filters.trainer_id) : '',
+          type: data.filters.type || '',
+          search: data.filters.search || ''
+        };
+      }
+      renderTransactions(data);
+    } catch (err) {
+      if (seq !== state.txSeq) return;
+      if (wrap) {
+        wrap.innerHTML = `
+          <div class="empty-state">
+            <span class="empty-icon">${icon('alert')}</span>
+            <h3>Could not load transactions</h3>
+            <p>${escapeHtml(err.message || 'Please try again.')}</p>
+            <button type="button" class="btn btn-outline btn-sm" data-action="reload-tx">Try Again</button>
+          </div>
+        `;
+      }
+    }
+  }
+
+  async function loadTransactions() {
+    const root = el('transactionsRoot');
+    if (!root) return;
+    if (!state.trainers.length) {
+      try {
+        const data = await window.API.trainers();
+        state.trainers = Array.isArray(data.trainers) ? data.trainers : [];
+        App.state.trainers = state.trainers;
+      } catch {
+        /* filters can still work without the trainer list */
+      }
+    }
+    buildTransactionsShell();
+    await loadTransactionData();
+  }
+
+  function scheduleTransactionReload(delay = 260) {
+    clearTimeout(state.txTimer);
+    state.txTimer = setTimeout(loadTransactionData, delay);
+  }
+
+  function exportTransactionsCsv() {
+    const data = state.txData;
+    const list = data && Array.isArray(data.transactions) ? data.transactions : [];
+    if (!list.length) {
+      App.toast('There are no transactions to export.', 'info');
+      return;
+    }
+    const headers = ['Date', 'Client', 'Phone', 'Package', 'Trainer', 'Employee ID', 'Type', 'Amount (INR)', 'Notes'];
+    const escapeCell = (value) => {
+      const text = String(value ?? '');
+      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const rows = list.map((t) =>
+      [
+        App.formatDateTime(t.payment_date),
+        t.customer_name,
+        t.customer_phone || '',
+        t.package_name,
+        t.trainer_name,
+        t.trainer_employee_id || '',
+        t.payment_type,
+        Number(t.amount) || 0,
+        t.notes || ''
+      ]
+        .map(escapeCell)
+        .join(',')
+    );
+    const csv = `\uFEFF${headers.join(',')}\r\n${rows.join('\r\n')}\r\n`;
+    App.download(`365-fitness-transactions-${App.todayISO()}.csv`, csv, 'text/csv;charset=utf-8');
+    App.toast(`Exported ${list.length} transaction${list.length === 1 ? '' : 's'} to CSV.`, 'success');
+  }
+
+  /* ── Routing ────────────────────────────────────────────── */
+  async function onTab(tab) {
+    if (tab === 'overview') return loadOverview();
+    if (tab === 'clients') {
+      try {
+        if (!state.trainers.length) {
+          const data = await window.API.trainers();
+          state.trainers = Array.isArray(data.trainers) ? data.trainers : [];
+          App.state.trainers = state.trainers;
+        }
+      } catch {
+        /* Clients.render will surface any error */
+      }
+      return window.Clients.render('clientsRoot', { role: 'owner', trainers: state.trainers });
+    }
+    if (tab === 'trainers') return loadTrainers();
+    if (tab === 'transactions') return loadTransactions();
+    return undefined;
+  }
+
+  /* ── Events ─────────────────────────────────────────────── */
+  function bindRoot(id, handler) {
+    const root = el(id);
+    if (!root) return;
+    root.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-action]');
+      if (!btn || !root.contains(btn)) return;
+      handler(btn.getAttribute('data-action'), btn, event);
+    });
   }
 
   function init() {
-    document.getElementById('txFilterBtn').addEventListener('click', loadTransactions);
-    document.getElementById('ownerTrainerTableBody').addEventListener('click', async (e) => {
-      const del = e.target.closest('[data-trainer-delete]');
-      if (del) {
-        if (!confirm(`Delete trainer ${del.dataset.name}? This only works when no clients or transactions are linked.`)) return;
-        try {
-          await API.del(`/api/owner/trainers/${del.dataset.trainerDelete}`);
-          window.UI.toast('Trainer deleted');
-          await loadTrainers();
-        } catch (err) { window.UI.toast(err.message, true); }
-        return;
-      }
-      const reset = e.target.closest('[data-trainer-reset]');
-      if (reset) {
-        const newPassword = prompt(`Enter new password for ${reset.dataset.name}:`);
-        if (!newPassword || newPassword.length < 6) { window.UI.toast('Password must be at least 6 characters', true); return; }
-        try {
-          await API.put(`/api/owner/trainers/${reset.dataset.trainerReset}/password`, { password: newPassword });
-          window.UI.toast('Trainer password reset');
-        } catch (err) { window.UI.toast(err.message, true); }
-        return;
-      }
-      const editTrainer = e.target.closest('[data-trainer-edit]');
-      if (editTrainer) {
-        const name = prompt(`Enter new name for ${editTrainer.dataset.name}:`);
-        if (name === null || !name.trim()) { window.UI.toast('Name is required', true); return; }
-        const email = prompt('Enter email (leave blank to clear):');
-        const phone = prompt('Enter phone (leave blank to clear):');
-        const password = prompt('Enter new password (min 6 chars, leave blank to keep current):');
-        if (password !== null && password.trim() && password.trim().length < 6) {
-          window.UI.toast('Password must be at least 6 characters', true); return;
-        }
-        try {
-          await API.put(`/api/owner/trainers/${editTrainer.dataset.trainerEdit}`, {
-            name: name.trim(),
-            email: email === null ? null : String(email).trim() || null,
-            phone: phone === null ? null : String(phone).trim() || null,
-            password: password === null ? null : String(password).trim() || null
-          });
-          window.UI.toast('Trainer updated');
-          await loadTrainers();
-        } catch (err) { window.UI.toast(err.message, true); }
-        return;
-      }
-      const btn = e.target.closest('[data-trainer-status]');
-      if (!btn) return;
-      try {
-        await API.patch(`/api/owner/trainers/${btn.dataset.trainerStatus}/status`, { status: btn.dataset.status });
-        window.UI.toast(`Trainer ${btn.dataset.status}`);
-        await loadTrainers();
-      } catch (err) { window.UI.toast(err.message, true); }
-    });
-    document.querySelectorAll('[data-export]').forEach((btn) => {
-      btn.addEventListener('click', () => handleExport(btn.dataset.export));
-    });
-    const backupBtn = document.querySelector('[data-backup]');
-    if (backupBtn) backupBtn.addEventListener('click', handleBackup);
-    const addBtn = document.getElementById('addTrainerBtn');
-    const form = document.getElementById('addTrainerForm');
-    const cancel = document.getElementById('cancelAddTrainer');
-    if (addBtn && form) addBtn.addEventListener('click', () => { form.classList.toggle('hidden'); document.getElementById('addTrainerMsg').className='msg'; document.getElementById('addTrainerMsg').textContent=''; });
-    if (cancel && form) cancel.addEventListener('click', () => { form.classList.add('hidden'); form.reset(); });
-    if (form) form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(form);
-      const msg = document.getElementById('addTrainerMsg');
-      try {
-        await API.post('/api/owner/trainers', Object.fromEntries(fd.entries()));
-        msg.className='msg success'; msg.textContent='Trainer added.';
-        form.reset(); form.classList.add('hidden');
-        await loadTrainers();
-      } catch (err) { msg.className='msg error'; msg.textContent=err.message; }
+    if (state.initialised) return;
+    state.initialised = true;
+
+    bindRoot('overviewRoot', (action, btn) => {
+      if (action === 'add-client') {
+        // Make sure shared client state is in owner mode before opening the form.
+        window.Clients.setRole('owner');
+        window.Clients.openNew();
+      } else if (action === 'edit-client') {
+        window.Clients.setRole('owner');
+        window.Clients.openEdit(btn.dataset.id);
+      } else if (action === 'goto-clients') App.switchTab('clients');
+      else if (action === 'goto-transactions') App.switchTab('transactions');
+      else if (action === 'reload-overview') loadOverview();
     });
 
-    const addOwnerBtn = document.getElementById('addOwnerBtn');
-    const ownerForm = document.getElementById('addOwnerForm');
-    const cancelOwner = document.getElementById('cancelAddOwner');
-    if (addOwnerBtn && ownerForm) addOwnerBtn.addEventListener('click', () => openOwnerForm(null));
-    if (cancelOwner && ownerForm) cancelOwner.addEventListener('click', resetOwnerForm);
-    if (ownerForm) ownerForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fd = new FormData(ownerForm);
-      const msg = document.getElementById('addOwnerMsg');
-      const id = fd.get('ownerId');
-      const password = String(fd.get('password') || '');
-      const body = {
-        name: String(fd.get('name') || '').trim(),
-        email: String(fd.get('email') || '').trim(),
-        phone: String(fd.get('phone') || '').trim() || null,
-        role: String(fd.get('role') || 'Partner').trim()
-      };
-      if (password) body.password = password;
-      try {
-        if (id) {
-          const data = await API.put('/api/owner/owners/' + id, body);
-          const me = API.getUser();
-          if (me && Number(id) === Number(me.id)) {
-            API.setSession(API.getToken(), { ...me, name: data.owner.name, email: data.owner.email });
-          }
-          msg.className = 'msg success'; msg.textContent = 'Owner details updated.';
-        } else {
-          await API.post('/api/owner/owners', body);
-          msg.className = 'msg success'; msg.textContent = 'Owner added. They can log in with that email and password.';
-        }
-        resetOwnerForm();
-        await loadOwners();
-      } catch (err) { msg.className = 'msg error'; msg.textContent = err.message; }
+    bindRoot('trainersRoot', (action, btn) => {
+      if (action === 'add-trainer') openTrainerModal();
+      else if (action === 'trainer-status') setTrainerStatus(btn.dataset.id, btn.dataset.status, btn);
+      else if (action === 'delete-trainer') deleteTrainer(btn.dataset.id);
+      else if (action === 'reload-trainers') loadTrainers();
     });
-    const ownerTable = document.getElementById('ownerOwnerTableBody');
-    if (ownerTable) ownerTable.addEventListener('click', async (e) => {
-      const edit = e.target.closest('[data-owner-edit]');
-      if (edit) {
-        const owner = ownersCache.find(o => String(o.id) === String(edit.dataset.ownerEdit));
-        if (owner) openOwnerForm(owner);
-        return;
-      }
-      const btn = e.target.closest('[data-owner-remove]');
-      if (!btn) return;
-      if (!confirm(`Remove owner ${btn.dataset.name}? They will no longer be able to log in.`)) return;
-      try {
-        await API.del('/api/owner/owners/' + btn.dataset.ownerRemove);
-        window.UI.toast('Owner removed');
-        await loadOwners();
-      } catch (err) { window.UI.toast(err.message, true); }
-    });
-  }
 
-  async function load() {
-    await Promise.all([loadStats(), loadPackages(), loadTransactions(), loadTrainers(), loadOwners(), loadActivity()]);
-    await Trainer.loadPackages();
-    await Trainer.loadOwnerCustomers();
-    const search = document.getElementById('ownerCustomerSearch');
-    const filter = document.getElementById('ownerStatusFilter');
-    if (search && !search._bound) { search._bound = true; search.addEventListener('input', debounce(() => Trainer.loadOwnerCustomers(), 300)); }
-    if (filter && !filter._bound) { filter._bound = true; filter.addEventListener('change', () => Trainer.loadOwnerCustomers()); }
-  }
-
-  async function loadActivity() {
-    const tbody = document.getElementById('activityLogTableBody');
-    if (!tbody) return;
-    try {
-      const data = await API.get('/api/owner/activity?limit=30');
-      const rows = data.activities || [];
-      if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#9aa7b7;padding:2rem;">No recent activity.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = rows.map(a => {
-        const when = a.created_at ? String(a.created_at).slice(0, 16).replace('T', ' ') : '-';
-        let details = '';
-        if (a.details) {
-          try { const d = typeof a.details === 'string' ? JSON.parse(a.details) : a.details; details = JSON.stringify(d).slice(0, 120); } catch { details = String(a.details).slice(0, 120); }
+    const txRoot = el('transactionsRoot');
+    if (txRoot) {
+      txRoot.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        if (action === 'export-csv') exportTransactionsCsv();
+        else if (action === 'reload-tx') loadTransactionData();
+        else if (action === 'reset-tx-filters') {
+          state.txFilters = { from: '', to: '', package_id: '', trainer_id: '', type: '', search: '' };
+          buildTransactionsShell();
+          loadTransactionData();
         }
-        return `
-          <tr>
-            <td>${esc(a.action)}</td>
-            <td>${esc(a.actor_name || '-')}</td>
-            <td>${esc(details)}</td>
-            <td>${esc(when)}</td>
-          </tr>`;
-      }).join('');
-    } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#ff9aa2;padding:2rem;">${esc(err.message)}</td></tr>`;
+      });
+
+      txRoot.addEventListener('input', (event) => {
+        const id = event.target.id;
+        if (id === 'txSearch') {
+          state.txFilters.search = event.target.value;
+          scheduleTransactionReload(320);
+        } else if (id === 'txFrom') {
+          state.txFilters.from = event.target.value;
+          scheduleTransactionReload(120);
+        } else if (id === 'txTo') {
+          state.txFilters.to = event.target.value;
+          scheduleTransactionReload(120);
+        }
+      });
+
+      txRoot.addEventListener('change', (event) => {
+        const id = event.target.id;
+        if (id === 'txPackage') state.txFilters.package_id = event.target.value;
+        else if (id === 'txTrainer') state.txFilters.trainer_id = event.target.value;
+        else if (id === 'txType') state.txFilters.type = event.target.value;
+        else if (id === 'txFrom' || id === 'txTo') return; // handled on input
+        else return;
+        loadTransactionData();
+      });
     }
+
+    document.addEventListener('clients:changed', () => {
+      if (!App.state.user || App.state.user.role !== 'owner') return;
+      if (App.state.tab === 'overview') loadOverview();
+      else if (App.state.tab === 'trainers') refreshAfterTrainerChange();
+    });
   }
 
-  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
-
-  window.Owner = { init, load, loadTrainers };
+  window.Owner = {
+    init,
+    onTab,
+    reloadOverview: loadOverview,
+    reloadTrainers: loadTrainers,
+    reloadTransactions: loadTransactionData
+  };
 })();

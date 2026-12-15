@@ -1,0 +1,231 @@
+/* ============================================================
+   365 FITNESS — Responsive rules
+   ============================================================ */
+
+@media (max-width: 1180px) {
+  .stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .float-chart { right: -3%; }
+}
+
+@media (max-width: 1080px) {
+  .dash-shell { grid-template-columns: 228px minmax(0, 1fr); gap: 16px; width: calc(100% - 28px); }
+  .ai-grid { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+  .bento-management { gap: 26px; padding: 28px; }
+  .management-widget { width: 280px; }
+  .macro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 960px) {
+  .nav-toggle { display: inline-flex; }
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 20px;
+    right: 20px;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px;
+    border-radius: 18px;
+    background: rgba(8, 13, 13, 0.98);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+  .nav-links.is-open { display: flex; }
+  .nav-link { padding: 12px 14px; border-radius: 12px; font-size: 0.95rem; }
+
+  .hero { padding-top: 126px; }
+  .hero-grid { grid-template-columns: 1fr; gap: 36px; min-height: auto; }
+  .hero-lead { max-width: 640px; }
+  .scroll-cue { display: none; }
+  .hero-stage { width: min(100%, 440px); }
+
+  .section { padding: 68px 0; }
+  .section-head { flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 32px; }
+  .section-head.centered { align-items: center; }
+  .section-lead { max-width: 620px; }
+
+  .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bento-workout, .bento-diet, .bento-bmi { grid-column: span 1; }
+  .bento-bmi { grid-column: span 2; }
+  .bento-management { grid-column: span 2; flex-direction: column; align-items: stretch; }
+  .management-widget { width: 100%; }
+
+  .plans-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .location-grid { grid-template-columns: 1fr; }
+  .qr-card { padding: 26px 22px; }
+
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 28px; }
+  .footer-brand-col { grid-column: span 2; }
+
+  .dash-grid, .dash-grid.equal { grid-template-columns: 1fr; }
+  .dash-grid.thirds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-grid { grid-template-columns: 1fr; }
+  .ai-form-card { max-width: none; }
+}
+
+@media (max-width: 860px) {
+  :root { --topbar-h: 62px; }
+
+  .dash-topbar { padding: 0 14px; }
+  .dash-user-chip-text { display: none; }
+  .dash-topbar .brand-text { display: none; }
+  .role-badge { font-size: 0.66rem; padding: 4px 9px; }
+
+  .dash-shell {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    width: calc(100% - 24px);
+    margin: 14px auto 34px;
+  }
+
+  .dash-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 16px;
+    gap: 14px;
+    flex-direction: column;
+  }
+
+  .side-user {
+    flex-direction: row;
+    text-align: left;
+    align-items: center;
+    gap: 11px;
+    padding: 0 2px 14px;
+    flex-wrap: wrap;
+  }
+
+  .side-user .avatar-lg { width: 46px; height: 46px; margin-bottom: 0; font-size: 1rem; border-radius: 14px; }
+  .side-user b { font-size: 0.95rem; }
+  .side-role { margin-left: auto; }
+  .side-meta { width: 100%; margin-top: -8px; }
+
+  .dash-nav { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .dash-nav-btn { width: auto; flex: 1 1 auto; padding: 9px 12px; justify-content: center; font-size: 0.82rem; }
+  .nav-pill { margin-left: 2px; }
+
+  .side-promo { display: none; }
+  .side-foot { display: none; }
+
+  .stat-grid, .stat-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dash-grid.thirds { grid-template-columns: 1fr; }
+  .quick-ai-grid { grid-template-columns: 1fr; }
+  .welcome-strip { padding: 19px; }
+  .dash-card { padding: 17px 16px; border-radius: 18px; }
+  .panel-heading { margin-bottom: 16px; }
+
+  .macro-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .result-footer { grid-template-columns: 1fr; }
+  .info-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  body { font-size: 15px; }
+  .container { width: calc(100% - 32px); }
+
+  .nav-actions { gap: 7px; }
+  .nav-cta { display: none; }
+  .nav-actions .btn span { display: none; }
+  .nav-actions .btn { padding: 9px 12px; }
+  .brand-mark { font-size: 1.7rem; }
+  .brand-text { font-size: 1.45rem; }
+
+  .hero { padding: 112px 0 24px; }
+  .hero-title { font-size: clamp(3.1rem, 14vw, 4.8rem); }
+  .hero-cta .btn { flex: 1 1 100%; }
+  .float-ai { right: 0; top: 2%; }
+  .float-streak { left: 0; bottom: 3%; }
+  .float-chart { right: 0; top: 47%; }
+
+  .ticker-track { font-size: 1.05rem; gap: 20px; }
+
+  .stats-band { flex-direction: column; gap: 14px; padding: 20px 16px; }
+  .stat-divider { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, var(--border-strong), transparent); }
+  .stat-item { padding: 10px; }
+
+  .bento-grid { grid-template-columns: 1fr; gap: 14px; }
+  .bento-workout, .bento-diet, .bento-bmi, .bento-management { grid-column: span 1; }
+  .bento-card { padding: 20px; border-radius: 20px; }
+  .bento-management { padding: 22px 20px; }
+
+  .plans-grid { grid-template-columns: 1fr; }
+
+  .location-card { padding: 22px 18px; border-radius: 22px; }
+  .location-info-grid { grid-template-columns: 1fr; }
+  .location-block h3 { font-size: 1.7rem; }
+  .location-actions .btn { flex: 1 1 100%; }
+
+  .footer-grid { grid-template-columns: 1fr; gap: 24px; padding-bottom: 28px; }
+  .footer-brand-col { grid-column: span 1; }
+  .site-footer { padding-top: 52px; }
+  .footer-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+  .ai-tabs { grid-template-columns: 1fr; }
+  .ai-tab { padding: 10px 12px; }
+  .ai-result { padding: 17px 15px; border-radius: 18px; }
+  .ai-form-card { padding: 17px 15px; border-radius: 18px; }
+
+  .day-head { flex-wrap: wrap; }
+  .day-name { min-width: 0; }
+  .day-badge { margin-left: auto; }
+  .ex-item { flex-direction: column; gap: 5px; }
+  .ex-prescription { flex-direction: row; align-items: center; gap: 8px; text-align: left; }
+
+  .meal-options { grid-template-columns: 1fr; }
+  .meal-option + .meal-option { border-left: none; border-top: 1px dashed rgba(255, 255, 255, 0.09); }
+
+  .bmi-hero { gap: 14px; }
+  .bmi-score-box { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; text-align: left; padding: 13px 16px; }
+  .bmi-score { margin: 0; font-size: 2.6rem; }
+  .info-tiles { grid-template-columns: 1fr; }
+
+  .modal { padding: 12px; }
+  .modal-dialog { padding: 24px 20px; border-radius: 22px; }
+  .modal-dialog.modal-lg, .modal-dialog.modal-md { padding: 0; }
+  .modal-head { padding: 18px 18px 14px; }
+  .modal-body { padding: 16px 18px; }
+  .modal-foot { padding: 14px 18px 18px; }
+  .form-grid { grid-template-columns: 1fr; gap: 12px; }
+  .form-grid .span-2 { grid-column: span 1; }
+
+  .toast-stack { right: 12px; bottom: 12px; left: 12px; width: auto; }
+}
+
+@media (max-width: 560px) {
+  .field-row { grid-template-columns: 1fr; gap: 12px; }
+  .stat-grid, .stat-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-card { padding: 14px; border-radius: 15px; }
+  .stat-card-value { font-size: 1.65rem; }
+  .stat-card-label { font-size: 0.64rem; letter-spacing: 0.06em; }
+  .macro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .photo-editor { flex-direction: column; align-items: stretch; }
+  .photo-preview { width: 100%; height: 170px; }
+  .modal-foot { flex-direction: column-reverse; align-items: stretch; }
+  .modal-foot .btn { width: 100%; }
+  .toolbar .field { flex: 1 1 100%; }
+  .toolbar .field-narrow { flex: 1 1 46%; }
+  .welcome-actions { width: 100%; }
+  .welcome-actions .btn { flex: 1 1 100%; }
+  .dash-user-chip { display: none; }
+  .dash-topbar-right .btn span { display: none; }
+  .dash-topbar-right .btn { padding: 9px 11px; }
+  .ai-tab em { display: none; }
+  .bar-chart { height: 160px; gap: 6px; }
+  .bar-value { font-size: 0.6rem; }
+  .bar-label { font-size: 0.64rem; }
+  .qr-frame img { width: 190px; }
+  .bento-management-copy h3 { font-size: 1.85rem; }
+  .section-title { font-size: clamp(2.1rem, 10vw, 3rem); }
+  .auth-heading { font-size: 2rem; }
+}
+
+@media (max-width: 380px) {
+  .stat-grid, .stat-grid.cols-4 { grid-template-columns: 1fr; }
+  .hero-title { font-size: 2.8rem; }
+  .float-card { padding: 9px 11px; }
+  .float-chart { display: none; }
+  .role-badge { display: none; }
+}

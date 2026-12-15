@@ -1,5 +1,17 @@
-﻿node_modules/
+# Dependencies
+node_modules/
+
+# Environment secrets
 .env
+.env.*
+!.env.example
+
+# Logs & OS files
 npm-debug.log*
+*.log
 .DS_Store
-public/uploads/
+Thumbs.db
+
+# Uploaded member photos (keep the folder, not the uploads)
+public/uploads/customers/*
+!public/uploads/customers/.gitkeep

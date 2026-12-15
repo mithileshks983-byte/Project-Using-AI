@@ -14,10 +14,12 @@ services:
         value: production
       - key: APP_TIMEZONE
         value: Asia/Kolkata
-      # Hosted MySQL providers (Aiven, TiDB Cloud, etc.) use TLS.
-      # Set to false if your provider does not support SSL.
+      # Hosted MySQL providers (Aiven, TiDB Cloud, etc.) usually use TLS.
+      # Set DB_SSL to false if your provider does not support SSL.
       - key: DB_SSL
         value: "true"
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: "false"
       - key: DB_HOST
         sync: false
       - key: DB_PORT
@@ -32,11 +34,7 @@ services:
         generateValue: true
       - key: CRON_SECRET
         generateValue: true
-      # Used only when the database has zero owners. Existing passwords are
-      # never changed. Enter the same login you want to use for the owner.
-      - key: SEED_OWNER_NAME
-        sync: false
-      - key: SEED_OWNER_EMAIL
-        sync: false
-      - key: SEED_OWNER_PASSWORD
-        sync: false
+      # Optional variables (configure in the Render dashboard when needed):
+      # AI_API_KEY, AI_API_BASE_URL, AI_MODEL, AI_TIMEOUT_MS,
+      # SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, MAIL_FROM,
+      # SMS_WEBHOOK_URL, SMS_WEBHOOK_TOKEN, WHATSAPP_WEBHOOK_URL, WHATSAPP_WEBHOOK_TOKEN
