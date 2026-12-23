@@ -464,8 +464,8 @@
                 <input type="text" id="trainerName" name="name" maxlength="120" placeholder="e.g. Arjun Sharma" required autocomplete="off">
               </div>
               <div class="field">
-                <label for="trainerEmployeeId">Employee ID</label>
-                <input type="text" id="trainerEmployeeId" name="employee_id" maxlength="20" placeholder="e.g. EMP002" required autocomplete="off" autocapitalize="characters" style="text-transform: uppercase;">
+                <label for="newTrainerEmployeeId">Employee ID</label>
+                <input type="text" id="newTrainerEmployeeId" name="employee_id" maxlength="20" placeholder="e.g. EMP002" required autocomplete="off" autocapitalize="characters" style="text-transform: uppercase;">
                 <span class="field-hint">3–20 letters, numbers, hyphen or underscore.</span>
               </div>
               <div class="field">
@@ -484,8 +484,8 @@
                 <input type="tel" id="trainerPhone" name="phone" maxlength="20" placeholder="10-digit mobile number" autocomplete="off">
               </div>
               <div class="field span-2">
-                <label for="trainerPassword">Temporary password</label>
-                <input type="password" id="trainerPassword" name="password" maxlength="72" placeholder="At least 6 characters" autocomplete="new-password" required>
+                <label for="newTrainerPassword">Temporary password</label>
+                <input type="password" id="newTrainerPassword" name="password" maxlength="72" placeholder="At least 6 characters" autocomplete="new-password" required>
                 <span class="field-hint">Share securely with the trainer.</span>
               </div>
             </div>
@@ -521,10 +521,10 @@
 
       const payload = {
         name: (el('trainerName').value || '').trim(),
-        employee_id: (el('trainerEmployeeId').value || '').trim().toUpperCase(),
+        employee_id: (el('newTrainerEmployeeId').value || '').trim().toUpperCase(),
         email: (el('trainerEmail').value || '').trim(),
         phone: (el('trainerPhone').value || '').trim(),
-        password: el('trainerPassword').value || '',
+        password: el('newTrainerPassword').value || '',
         status: el('trainerStatus').value || 'approved'
       };
 
