@@ -15,3 +15,6 @@ Thumbs.db
 # Uploaded member photos (keep the folder, not the uploads)
 public/uploads/customers/*
 !public/uploads/customers/.gitkeep
+
+# Vercel local project link
+.vercel
