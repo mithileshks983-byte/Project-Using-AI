@@ -78,7 +78,7 @@ CREATE TABLE customers (
   age INTEGER NOT NULL CHECK (age BETWEEN 5 AND 110),
   gender VARCHAR(10) NOT NULL CHECK (gender IN ('Male', 'Female', 'Other')),
   phone VARCHAR(20) NOT NULL,
-  email VARCHAR(150) NOT NULL,
+  email VARCHAR(150) NULL,
   photo_path VARCHAR(255) NULL DEFAULT NULL,
   password_hash VARCHAR(255) NULL DEFAULT NULL,
   package_id INTEGER NOT NULL REFERENCES packages (id) ON DELETE RESTRICT ON UPDATE CASCADE,

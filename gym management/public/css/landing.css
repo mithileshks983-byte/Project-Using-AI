@@ -19,7 +19,7 @@
 
 .site-header.scrolled {
   padding: 9px 0;
-  background: rgba(6, 9, 10, 0.78);
+  background: rgba(5, 7, 20, 0.82);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom-color: var(--border);

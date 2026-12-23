@@ -302,7 +302,7 @@
         return `
           <tr>
             <td>
-              <div class="client-cell" title="${escapeHtml(c.full_name)} — ${escapeHtml(c.email)}">
+              <div class="client-cell" title="${escapeHtml(c.full_name)} — ${escapeHtml(c.email || 'No email')}">
                 ${App.customerAvatar(c)}
                 <div style="min-width: 0;">
                   <span class="client-name">${escapeHtml(c.full_name)}</span>
@@ -425,7 +425,7 @@
       } else if (hasPhoto) {
         hint.textContent = 'Current photo shown. Capture or upload another to replace it.';
       } else {
-        hint.textContent = 'Capture live with the webcam or upload a JPG/PNG/WEBP (max 5 MB).';
+        hint.textContent = 'Optional — capture live with the webcam or upload a JPG/PNG/WEBP (max 5 MB).';
       }
     }
   }
@@ -512,7 +512,7 @@
             <div class="photo-editor">
               <div class="photo-preview" id="clientPhotoPreview">${previewMarkup()}</div>
               <div class="photo-controls">
-                <span class="photo-controls-label">Client photo</span>
+                <span class="photo-controls-label">Client photo <span class="label-optional">optional</span></span>
                 <small id="photoHint"></small>
                 <div class="photo-actions">
                   <button type="button" class="btn btn-glass btn-sm" data-photo="webcam">${icon('camera')} Open Webcam</button>
@@ -556,8 +556,8 @@
                 <input type="tel" id="clientPhone" name="phone" maxlength="20" placeholder="10-digit mobile number" value="${escapeHtml(customer ? customer.phone : '')}" required autocomplete="off">
               </div>
               <div class="field">
-                <label for="clientEmail">Email</label>
-                <input type="email" id="clientEmail" name="email" maxlength="150" placeholder="client@email.com" value="${escapeHtml(customer ? customer.email : '')}" required autocomplete="off">
+                <label for="clientEmail">Email <span class="label-optional">optional</span></label>
+                <input type="email" id="clientEmail" name="email" maxlength="150" placeholder="client@email.com" value="${escapeHtml(customer ? customer.email : '')}" autocomplete="off">
               </div>
               <div class="field span-2">
                 <label for="clientPackageId">Membership package</label>
@@ -814,7 +814,7 @@
       const ageNumber = Number(age);
       if (!Number.isInteger(ageNumber) || ageNumber < 5 || ageNumber > 110) return showError('Age must be a whole number between 5 and 110.');
       if (!/^\+?\d{7,15}$/.test(phone.replace(/[\s\-().]/g, ''))) return showError('Enter a valid phone number (7 to 15 digits).');
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return showError('Enter a valid email address.');
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return showError('Enter a valid email address or leave it blank.');
       if (!packageId) return showError('Choose a membership package.');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return showError('Choose a valid start date.');
       if (amountPaid === '' || !Number.isFinite(Number(amountPaid)) || Number(amountPaid) < 0) return showError('Enter the amount paid (0 or more).');

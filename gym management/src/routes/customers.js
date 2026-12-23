@@ -150,8 +150,10 @@ async function validateCustomerPayload(raw, { existing = null, user }) {
     throw httpError(400, 'Enter a valid phone number (7 to 15 digits).');
   }
 
-  const email = normalizeEmail(pick('email'));
-  if (!isValidEmail(email)) {
+  // Email is optional for clients; store NULL when left blank.
+  const emailRaw = String(pick('email') ?? '').trim();
+  const email = emailRaw ? normalizeEmail(emailRaw) : null;
+  if (email && !isValidEmail(email)) {
     throw httpError(400, 'Enter a valid email address.');
   }
 
