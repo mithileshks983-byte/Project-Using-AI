@@ -63,6 +63,7 @@
               ? `<span class="attention-avatar"><img src="${escapeHtml(c.photo_path)}" alt="Photo of ${escapeHtml(c.full_name)}" loading="lazy"></span>`
               : `<span class="attention-avatar">${escapeHtml(App.initials(c.full_name))}</span>`;
             const overdue = Number(c.days_left) < 0;
+            const waUrl = App.whatsappUrl(c.phone, App.renewalReminderMessage(c));
             return `
               <div class="attention-item">
                 ${avatar}
@@ -72,7 +73,12 @@
                 </div>
                 <div class="attention-actions">
                   <span class="attention-days"${overdue ? ' style="color:#ff9aa3"' : ''}>${escapeHtml(App.daysLeftLabel(c.days_left))}</span>
-                  <button type="button" class="btn btn-outline btn-sm" data-action="edit-client" data-id="${c.id}">Renew</button>
+                  ${
+                    waUrl
+                      ? `<a class="btn-icon btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp reminder to ${escapeHtml(c.full_name)}" aria-label="Send WhatsApp reminder to ${escapeHtml(c.full_name)}">${icon('whatsapp')}</a>`
+                      : ''
+                  }
+                  <button type="button" class="btn btn-outline btn-sm" data-action="renew-client" data-id="${c.id}">Renew</button>
                 </div>
               </div>
             `;
@@ -90,7 +96,7 @@
       <div class="table-wrap">
         <table class="data-table" style="min-width: 520px;">
           <thead>
-            <tr><th>Client</th><th>Ends</th><th style="text-align:right;">Paid</th><th>Status</th></tr>
+            <tr><th>Client</th><th>Ends</th><th style="text-align:right;">Paid</th><th>Status</th><th style="text-align:right;">Profile</th></tr>
           </thead>
           <tbody>
             ${list
@@ -101,7 +107,7 @@
                     <div class="client-cell">
                       ${App.customerAvatar(c)}
                       <div style="min-width: 0;">
-                        <span class="client-name" style="max-width: 170px;">${escapeHtml(c.full_name)}</span>
+                        <button type="button" class="client-name client-name-btn" style="max-width: 170px;" data-action="view-client" data-id="${c.id}" title="View ${escapeHtml(c.full_name)}'s profile">${escapeHtml(c.full_name)}</button>
                         <span class="client-sub">${escapeHtml(c.package_name)}</span>
                       </div>
                     </div>
@@ -112,6 +118,7 @@
                   </td>
                   <td style="text-align: right;"><span class="amount-cell">${formatINR(c.amount_paid)}</span></td>
                   <td>${App.statusBadge(c.status)}</td>
+                  <td style="text-align: right;"><button type="button" class="btn-icon" data-action="view-client" data-id="${c.id}" title="View ${escapeHtml(c.full_name)}'s profile" aria-label="View ${escapeHtml(c.full_name)}'s profile">${icon('eye')}</button></td>
                 </tr>`
               )
               .join('')}
@@ -300,6 +307,7 @@
     if (!root) return;
 
     root.addEventListener('click', async (event) => {
+      if (!App.state.user || App.state.user.role !== 'trainer') return;
       const aiBtn = event.target.closest('[data-ai-target]');
       if (aiBtn) {
         const target = aiBtn.getAttribute('data-ai-target');
@@ -316,6 +324,12 @@
       } else if (action === 'edit-client') {
         window.Clients.setRole('trainer');
         window.Clients.openEdit(btn.dataset.id);
+      } else if (action === 'renew-client') {
+        window.Clients.setRole('trainer');
+        window.Clients.openRenew(btn.dataset.id);
+      } else if (action === 'view-client') {
+        window.Clients.setRole('trainer');
+        window.Clients.openDetail(btn.dataset.id);
       } else if (action === 'goto-clients') App.switchTab('clients');
       else if (action === 'reload-overview') loadOverview();
     });

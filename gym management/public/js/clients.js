@@ -27,6 +27,10 @@
     stream: null,
     filterTimer: null,
     loadSeq: 0,
+    detailSeq: 0,
+    detail: null,
+    renewing: null,
+    renewReturnDetail: null,
     initialised: false
   };
 
@@ -166,6 +170,7 @@
               : ''
           }
           <div class="toolbar-actions">
+            <button type="button" class="btn btn-outline btn-sm" data-action="export-clients" title="Export the filtered client list as CSV">${icon('download')} Export CSV</button>
             <button type="button" class="btn btn-glass btn-sm" data-action="clear-filters">${icon('refresh')} Reset</button>
           </div>
         </div>
@@ -305,7 +310,7 @@
               <div class="client-cell" title="${escapeHtml(c.full_name)} — ${escapeHtml(c.email || 'No email')}">
                 ${App.customerAvatar(c)}
                 <div style="min-width: 0;">
-                  <span class="client-name">${escapeHtml(c.full_name)}</span>
+                  <button type="button" class="client-name client-name-btn" data-action="view-client" data-id="${c.id}" title="View ${escapeHtml(c.full_name)}'s profile">${escapeHtml(c.full_name)}</button>
                   <span class="client-sub">${escapeHtml(c.phone)} · ${escapeHtml(c.age)} yrs · ${escapeHtml(c.gender)}</span>
                 </div>
               </div>
@@ -329,6 +334,8 @@
             <td>${App.statusBadge(c.status)}</td>
             <td>
               <div class="row-actions">
+                <button type="button" class="btn-icon" data-action="view-client" data-id="${c.id}" title="View ${escapeHtml(c.full_name)}'s profile" aria-label="View ${escapeHtml(c.full_name)}'s profile">${icon('eye')}</button>
+                <button type="button" class="btn-icon success" data-action="renew-client" data-id="${c.id}" title="Renew ${escapeHtml(c.full_name)}'s membership" aria-label="Renew ${escapeHtml(c.full_name)}'s membership">${icon('refresh')}</button>
                 <button type="button" class="btn-icon success" data-action="edit-client" data-id="${c.id}" title="Edit ${escapeHtml(c.full_name)}" aria-label="Edit ${escapeHtml(c.full_name)}">${icon('edit')}</button>
                 <button type="button" class="btn-icon danger" data-action="delete-client" data-id="${c.id}" title="Delete ${escapeHtml(c.full_name)}" aria-label="Delete ${escapeHtml(c.full_name)}">${icon('trash')}</button>
               </div>
@@ -898,14 +905,479 @@
       cancelText: 'Keep Client',
       danger: true
     });
-    if (!ok) return;
+    if (!ok) return false;
     try {
       const res = await window.API.deleteCustomer(id);
       App.toast(res.message || 'Client deleted.', 'success');
       document.dispatchEvent(new CustomEvent('clients:changed', { detail: { action: 'deleted' } }));
       await loadCustomers();
+      return true;
     } catch (err) {
       App.toast(err.message || 'Could not delete the client.', 'error');
+      return false;
+    }
+  }
+
+  /* ── Clients CSV export ───────────────────────────────────── */
+  function csvCell(value) {
+    let text = String(value ?? '');
+    // Guard against spreadsheet formula injection in free-text cells.
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }
+
+  function exportClientsCsv() {
+    const list = state.customers;
+    if (!list.length) {
+      App.toast('There are no clients to export.', 'info');
+      return;
+    }
+    const headers = [
+      'ID',
+      'Full Name',
+      'Age',
+      'Gender',
+      'Phone',
+      'Email',
+      'Package',
+      'Duration (days)',
+      'Start Date',
+      'End Date',
+      'Days Left',
+      'Status',
+      'Total Paid (INR)',
+      'Trainer',
+      'Trainer Employee ID'
+    ];
+    const rows = list.map((c) =>
+      [
+        c.id,
+        c.full_name,
+        c.age,
+        c.gender,
+        c.phone,
+        c.email || '',
+        c.package_name,
+        c.duration_days,
+        c.start_date,
+        c.end_date,
+        c.days_left,
+        c.status,
+        Number(c.amount_paid) || 0,
+        c.trainer_name || '',
+        c.trainer_employee_id || ''
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+    const csv = `\uFEFF${headers.join(',')}\r\n${rows.join('\r\n')}\r\n`;
+    App.download(`365-fitness-clients-${App.todayISO()}.csv`, csv, 'text/csv;charset=utf-8');
+    App.toast(`Exported ${list.length} client${list.length === 1 ? '' : 's'} to CSV.`, 'success');
+  }
+
+  /* ── Client 360° profile drawer ───────────────────────────── */
+  function detailAvatarMarkup(customer) {
+    if (customer.photo_path) {
+      return `<span class="drawer-avatar"><img src="${escapeHtml(customer.photo_path)}" alt="Photo of ${escapeHtml(customer.full_name)}"></span>`;
+    }
+    return `<span class="drawer-avatar" aria-hidden="true">${escapeHtml(App.initials(customer.full_name))}</span>`;
+  }
+
+  function ledgerMarkup(transactions) {
+    const list = Array.isArray(transactions) ? transactions : [];
+    if (!list.length) {
+      return `<div class="drawer-empty">${icon('receipt')} No payments recorded yet.</div>`;
+    }
+    return `
+      <div class="ledger-list">
+        ${list
+          .map((tr) => {
+            const tone = tr.payment_type === 'Renewal' ? ' cyan' : tr.payment_type === 'Upgrade' ? ' magenta' : '';
+            return `
+              <div class="ledger-item">
+                <span class="ledger-dot${tone}"></span>
+                <div class="ledger-info">
+                  <div class="ledger-top">
+                    <b>${escapeHtml(tr.package_name || 'Membership')}</b>
+                    ${App.paymentBadge(tr.payment_type)}
+                  </div>
+                  <span class="ledger-meta">${escapeHtml(App.formatDate(tr.payment_date))}${tr.notes ? ` \u00b7 ${escapeHtml(tr.notes)}` : ''}</span>
+                </div>
+                <span class="amount-cell">${formatINR(tr.amount)}</span>
+              </div>`;
+          })
+          .join('')}
+      </div>
+    `;
+  }
+
+  function detailLoadingMarkup() {
+    return `
+      <div class="modal-backdrop" data-close-modal="clientDetailModal"></div>
+      <div class="modal-dialog modal-drawer" role="dialog" aria-modal="true" aria-label="Client profile">
+        <div class="drawer-hero">
+          <div class="drawer-hero-top">
+            <span class="eyebrow">Client 360&deg; profile</span>
+            <button type="button" class="modal-close drawer-close" data-close-modal="clientDetailModal" aria-label="Close profile">${icon('x')}</button>
+          </div>
+          <div class="drawer-loading">
+            <div class="skeleton" style="width: 78px; height: 78px; border-radius: 22px;"></div>
+            <div style="flex:1;">
+              <div class="skeleton skeleton-line" style="width: 55%; height: 22px;"></div>
+              <div class="skeleton skeleton-line" style="width: 35%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="drawer-body">
+          <div class="skeleton skeleton-row"></div>
+          <div class="skeleton skeleton-row"></div>
+          <div class="skeleton skeleton-row"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function detailErrorMarkup(message) {
+    return `
+      <div class="modal-backdrop" data-close-modal="clientDetailModal"></div>
+      <div class="modal-dialog modal-drawer" role="dialog" aria-modal="true" aria-label="Client profile">
+        <div class="drawer-hero">
+          <div class="drawer-hero-top">
+            <span class="eyebrow">Client 360&deg; profile</span>
+            <button type="button" class="modal-close drawer-close" data-close-modal="clientDetailModal" aria-label="Close profile">${icon('x')}</button>
+          </div>
+        </div>
+        <div class="drawer-body">
+          <div class="empty-state">
+            <span class="empty-icon">${icon('alert')}</span>
+            <h3>Could not load this profile</h3>
+            <p>${escapeHtml(message)}</p>
+            <button type="button" class="btn btn-glass btn-sm" data-close-modal="clientDetailModal">Close</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDetail(data) {
+    const modal = document.getElementById('clientDetailModal');
+    if (!modal) return;
+    const c = data.customer;
+    const transactions = Array.isArray(data.transactions) ? data.transactions : [];
+    const progress = App.membershipProgress(c, state.today || App.todayISO());
+    const waUrl = App.whatsappUrl(c.phone, App.renewalReminderMessage(c));
+    const trainerLabel = `${c.trainer_name || '\u2014'}${c.trainer_employee_id ? ` (${c.trainer_employee_id})` : ''}`;
+    const memberSince = c.created_at ? App.formatDate(c.created_at) : '\u2014';
+    const paidTotal = transactions.reduce((sum, tr) => sum + (Number(tr.amount) || 0), 0);
+
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-close-modal="clientDetailModal"></div>
+      <div class="modal-dialog modal-drawer" role="dialog" aria-modal="true" aria-labelledby="clientDetailTitle">
+        <div class="drawer-hero">
+          <div class="drawer-hero-top">
+            <span class="eyebrow">Client 360&deg; profile</span>
+            <button type="button" class="modal-close drawer-close" data-close-modal="clientDetailModal" aria-label="Close profile">${icon('x')}</button>
+          </div>
+          <div class="drawer-identity">
+            ${detailAvatarMarkup(c)}
+            <div class="drawer-identity-text">
+              <h2 id="clientDetailTitle">${escapeHtml(c.full_name)}</h2>
+              <div class="drawer-badges">
+                ${App.statusBadge(c.status)}
+                <span class="drawer-id">Client #${escapeHtml(c.id)}</span>
+              </div>
+            </div>
+          </div>
+          <div class="drawer-progress">
+            <div class="drawer-progress-head">
+              <span>${escapeHtml(c.package_name)} &middot; ${escapeHtml(c.duration_days)} days</span>
+              <b>${escapeHtml(App.daysLeftLabel(c.days_left))}</b>
+            </div>
+            <div class="drawer-progress-track"><i style="--w: ${progress.percent}%"></i></div>
+            <div class="drawer-progress-foot">
+              <span>${App.formatDate(c.start_date)}</span>
+              <span>${progress.percent}% elapsed</span>
+              <span>${App.formatDate(c.end_date)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer-body">
+          <div class="drawer-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="renew-from-detail" data-id="${c.id}">${icon('refresh')} Quick Renew</button>
+            ${
+              waUrl
+                ? `<a class="btn btn-outline btn-sm btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer">${icon('whatsapp')} WhatsApp Reminder</a>`
+                : ''
+            }
+            <a class="btn btn-glass btn-sm" href="tel:${escapeHtml(c.phone)}">${icon('phone')} Call</a>
+            <button type="button" class="btn btn-glass btn-sm" data-action="edit-from-detail" data-id="${c.id}">${icon('edit')} Edit Client</button>
+          </div>
+
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span>Package</span>
+              <b>${escapeHtml(c.package_name)}</b>
+              <small>${escapeHtml(c.duration_days)} days &middot; ${formatINR(c.package_price)}</small>
+            </div>
+            <div class="detail-item">
+              <span>Total paid</span>
+              <b class="detail-amount">${formatINR(c.amount_paid)}</b>
+              <small>${transactions.length} payment${transactions.length === 1 ? '' : 's'} recorded</small>
+            </div>
+            <div class="detail-item">
+              <span>Assigned trainer</span>
+              <b>${escapeHtml(trainerLabel)}</b>
+              <small>Member since ${escapeHtml(memberSince)}</small>
+            </div>
+            <div class="detail-item">
+              <span>Phone</span>
+              <b>${escapeHtml(c.phone)}</b>
+              <small>${escapeHtml(c.email || 'No email provided')}</small>
+            </div>
+            <div class="detail-item">
+              <span>Age / Gender</span>
+              <b>${escapeHtml(c.age)} yrs &middot; ${escapeHtml(c.gender)}</b>
+              <small>Joined ${App.formatDate(c.start_date)}</small>
+            </div>
+            <div class="detail-item">
+              <span>Current period</span>
+              <b>${App.formatDate(c.start_date, true)} \u2192 ${App.formatDate(c.end_date)}</b>
+              <small>${escapeHtml(App.daysLeftLabel(c.days_left))}</small>
+            </div>
+          </div>
+
+          <div class="ledger-section">
+            <div class="ledger-head">
+              <h3>${icon('receipt')} Payment history</h3>
+              <span>${formatINR(paidTotal)} in ledger</span>
+            </div>
+            ${ledgerMarkup(transactions)}
+          </div>
+        </div>
+
+        <div class="drawer-foot">
+          <button type="button" class="btn btn-ghost btn-sm drawer-delete" data-action="delete-from-detail" data-id="${c.id}">${icon('trash')} Delete Client</button>
+          <button type="button" class="btn btn-glass btn-sm" data-close-modal="clientDetailModal">Close</button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function openDetail(id) {
+    const modal = document.getElementById('clientDetailModal');
+    if (!modal) return;
+    const seq = ++state.detailSeq;
+    modal.innerHTML = detailLoadingMarkup();
+    App.openModal(modal);
+    try {
+      const data = await window.API.customer(id);
+      if (seq !== state.detailSeq || modal.hidden) return;
+      if (!data || !data.customer) throw new Error('Client not found.');
+      state.detail = data;
+      renderDetail(data);
+    } catch (err) {
+      if (seq !== state.detailSeq) return;
+      modal.innerHTML = detailErrorMarkup(err.message || 'Please try again.');
+    }
+  }
+
+  /* ── Quick Renew modal ────────────────────────────────────── */
+  function updateRenewPreview() {
+    const el = document.getElementById('renewPreview');
+    if (!el) return;
+    const customer = state.renewing;
+    if (!customer) return;
+    const pkgSelect = document.getElementById('renewPackageId');
+    const startInput = document.getElementById('renewStartDate');
+    const amountInput = document.getElementById('renewAmount');
+    const pkg = state.packages.find((p) => String(p.id) === String(pkgSelect && pkgSelect.value));
+    const start = startInput ? startInput.value : '';
+    const amountNum = Number(amountInput && amountInput.value);
+    if (!pkg || !/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+      el.innerHTML = `${icon('calendar')}<span>Choose a package and start date to preview the new membership.</span>`;
+      return;
+    }
+    const end = App.addDays(start, pkg.duration_days);
+    const amount = Number.isFinite(amountNum) && amountNum >= 0 ? amountNum : 0;
+    const newTotal = (Number(customer.amount_paid) || 0) + amount;
+    el.innerHTML = `
+      <div class="renew-preview-row">
+        <span>New membership period</span>
+        <b>${App.formatDate(start)} \u2192 ${App.formatDate(end)} <small>(${escapeHtml(pkg.duration_days)} days)</small></b>
+      </div>
+      <div class="renew-preview-row">
+        <span>Payment to record</span>
+        <b>${formatINR(amount)} <span class="badge badge-renewal">Renewal</span></b>
+      </div>
+      <div class="renew-preview-row">
+        <span>New total paid</span>
+        <b>${formatINR(newTotal)}</b>
+      </div>
+    `;
+  }
+
+  function renderRenewModal(customer) {
+    const modal = document.getElementById('renewModal');
+    if (!modal) return;
+    const packages = Array.isArray(state.packages) ? state.packages : [];
+    if (!packages.length) {
+      App.toast('No active membership packages are available.', 'error');
+      return;
+    }
+    const selectedPkg = packages.find((p) => Number(p.id) === Number(customer.package_id)) || packages[0];
+    const today = state.today || App.todayISO();
+    const currentEnd = String(customer.end_date || '').slice(0, 10);
+    const continuing = currentEnd >= today;
+    const defaultStart = continuing ? App.addDays(currentEnd, 1) : today;
+    const defaultAmount = Number(selectedPkg.price) || 0;
+
+    const packageOptions = packages
+      .map((p) => {
+        const selected = Number(p.id) === Number(selectedPkg.id);
+        return `<option value="${p.id}" data-price="${Number(p.price)}" data-days="${Number(p.duration_days)}"${selected ? ' selected' : ''}>${escapeHtml(p.name)} \u2014 ${formatINR(p.price)} \u00b7 ${escapeHtml(p.duration_days)} days</option>`;
+      })
+      .join('');
+
+    modal.innerHTML = `
+      <div class="modal-backdrop" data-close-modal="renewModal"></div>
+      <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="renewModalTitle">
+        <div class="modal-head">
+          <div>
+            <p class="eyebrow">Quick Renewal</p>
+            <h2 class="modal-title" id="renewModalTitle">RENEW <span class="text-gradient">MEMBERSHIP.</span></h2>
+            <p class="modal-sub">Extend ${escapeHtml(customer.full_name)}'s plan and log the payment in one step.</p>
+          </div>
+          <button type="button" class="modal-close" data-close-modal="renewModal" aria-label="Close renewal form">${icon('x')}</button>
+        </div>
+        <form id="renewForm" novalidate>
+          <div class="modal-body">
+            <div class="renew-client-strip">
+              ${App.customerAvatar(customer)}
+              <div class="renew-client-info">
+                <b>${escapeHtml(customer.full_name)}</b>
+                <span>${escapeHtml(customer.package_name)} &middot; ends ${App.formatDate(customer.end_date)} &middot; paid ${formatINR(customer.amount_paid)} so far</span>
+              </div>
+              ${App.statusBadge(customer.status)}
+            </div>
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="renewPackageId">Renewal package</label>
+                <select id="renewPackageId" name="package_id" required>${packageOptions}</select>
+              </div>
+              <div class="field">
+                <label for="renewStartDate">New start date</label>
+                <input type="date" id="renewStartDate" name="start_date" value="${escapeHtml(defaultStart)}" required>
+                <span class="field-hint">${continuing ? 'Defaults to the day after the current plan ends.' : 'Current plan ended, so it starts today.'}</span>
+              </div>
+              <div class="field">
+                <label for="renewAmount">Amount received (\u20b9)</label>
+                <input type="number" id="renewAmount" name="amount" min="0" max="10000000" step="0.01" inputmode="decimal" value="${escapeHtml(defaultAmount)}" required>
+                <span class="field-hint">Logged as a Renewal payment.</span>
+              </div>
+              <div class="field span-2">
+                <label for="renewNotes">Payment note <span class="label-optional">optional</span></label>
+                <input type="text" id="renewNotes" name="notes" maxlength="200" placeholder="e.g. UPI reference, cash, package upgrade note" autocomplete="off">
+              </div>
+              <div class="span-2 renew-preview" id="renewPreview"></div>
+            </div>
+            <p class="form-error" id="renewFormError" role="alert" hidden></p>
+          </div>
+          <div class="modal-foot">
+            <button type="button" class="btn btn-ghost" data-close-modal="renewModal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="renewSubmitBtn">${icon('check')} Confirm Renewal</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    App.openModal('renewModal');
+    updateRenewPreview();
+
+    const form = document.getElementById('renewForm');
+    const pkgSelect = document.getElementById('renewPackageId');
+    const startInput = document.getElementById('renewStartDate');
+    const amountInput = document.getElementById('renewAmount');
+    const notesInput = document.getElementById('renewNotes');
+    const errorEl = document.getElementById('renewFormError');
+    const submitBtn = document.getElementById('renewSubmitBtn');
+    if (!form) return;
+
+    const showError = (message) => {
+      if (!errorEl) {
+        App.toast(message, 'error');
+        return;
+      }
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+      errorEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    if (pkgSelect) {
+      pkgSelect.addEventListener('change', () => {
+        const pkg = packages.find((p) => String(p.id) === pkgSelect.value);
+        if (pkg && amountInput) amountInput.value = Number(pkg.price);
+        updateRenewPreview();
+      });
+    }
+    if (startInput) startInput.addEventListener('change', updateRenewPreview);
+    if (amountInput) amountInput.addEventListener('input', updateRenewPreview);
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
+      const pkgId = pkgSelect ? pkgSelect.value : '';
+      const startDate = startInput ? startInput.value : '';
+      const amountRaw = amountInput ? amountInput.value.trim() : '';
+      const notes = notesInput ? notesInput.value.trim() : '';
+      if (!pkgId) return showError('Choose a package for the renewal.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) return showError('Choose a valid start date.');
+      if (amountRaw === '' || !Number.isFinite(Number(amountRaw)) || Number(amountRaw) < 0) {
+        return showError('Enter the amount received (0 or more).');
+      }
+      const returnId = state.renewReturnDetail;
+      const current = state.renewing;
+      if (!current) return showError('This renewal session expired. Close and try again.');
+
+      App.setButtonLoading(submitBtn, true);
+      try {
+        const res = await window.API.renewCustomer(current.id, {
+          package_id: pkgId,
+          start_date: startDate,
+          amount: amountRaw,
+          notes
+        });
+        App.closeModal('renewModal');
+        App.toast(res.message || 'Membership renewed.', 'success');
+        state.renewing = null;
+        state.renewReturnDetail = null;
+        document.dispatchEvent(new CustomEvent('clients:changed', { detail: { action: 'renewed', id: current.id } }));
+        await loadCustomers();
+        if (returnId) openDetail(returnId);
+      } catch (err) {
+        showError(err.message || 'Could not renew this membership.');
+      } finally {
+        App.setButtonLoading(submitBtn, false);
+      }
+    });
+  }
+
+  async function openRenew(id, options = {}) {
+    try {
+      await ensureMeta();
+      const data = await window.API.customer(id);
+      const customer = data && data.customer;
+      if (!customer) throw new Error('Client not found.');
+      state.renewing = customer;
+      state.renewReturnDetail = options.returnToDetail ? Number(customer.id) : null;
+      renderRenewModal(customer);
+    } catch (err) {
+      state.renewing = null;
+      state.renewReturnDetail = null;
+      App.toast(err.message || 'Could not open the renewal form.', 'error');
     }
   }
 
@@ -935,8 +1407,11 @@
         if (!btn) return;
         const action = btn.getAttribute('data-action');
         if (action === 'add-client') openNew();
+        else if (action === 'view-client') openDetail(btn.dataset.id);
+        else if (action === 'renew-client') openRenew(btn.dataset.id);
         else if (action === 'edit-client') openEdit(btn.dataset.id);
         else if (action === 'delete-client') deleteClient(btn.dataset.id);
+        else if (action === 'export-clients') exportClientsCsv();
         else if (action === 'clear-filters') clearFilters(true);
         else if (action === 'retry-load') loadCustomers();
         else if (action === 'retry-render') render(state.rootId, { role: currentRole() });
@@ -964,8 +1439,36 @@
       });
     }
 
+    const detailModal = document.getElementById('clientDetailModal');
+    if (detailModal) {
+      detailModal.addEventListener('click', async (event) => {
+        const btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.dataset.id;
+        if (action === 'renew-from-detail') {
+          App.closeModal('clientDetailModal');
+          openRenew(id, { returnToDetail: true });
+        } else if (action === 'edit-from-detail') {
+          App.closeModal('clientDetailModal');
+          openEdit(id);
+        } else if (action === 'delete-from-detail') {
+          const ok = await deleteClient(id);
+          if (ok) App.closeModal('clientDetailModal');
+        }
+      });
+    }
+
     document.addEventListener('modal:closed', (event) => {
-      if (event.detail && event.detail.id === 'clientModal') cleanupModalState();
+      const id = event.detail && event.detail.id;
+      if (id === 'clientModal') cleanupModalState();
+      else if (id === 'renewModal') {
+        state.renewing = null;
+        state.renewReturnDetail = null;
+      } else if (id === 'clientDetailModal') {
+        state.detailSeq += 1;
+        state.detail = null;
+      }
     });
   }
 
@@ -974,6 +1477,9 @@
     render,
     openNew,
     openEdit,
+    openDetail,
+    openRenew,
+    exportCsv: exportClientsCsv,
     setTrainers,
     setRole,
     reload: loadCustomers

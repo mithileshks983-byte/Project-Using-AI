@@ -486,6 +486,33 @@ ul, ol {
   border-color: transparent;
 }
 
+a.btn-icon { text-decoration: none; }
+
+.btn-icon.btn-wa {
+  color: #8ff0b4;
+  background: rgba(37, 211, 102, 0.08);
+  border-color: rgba(37, 211, 102, 0.32);
+}
+
+.btn-icon.btn-wa:hover {
+  color: #04140b;
+  background: #25d366;
+  border-color: transparent;
+}
+
+.btn.btn-wa {
+  color: #93f3b8;
+  border-color: rgba(37, 211, 102, 0.36);
+  background: rgba(37, 211, 102, 0.07);
+}
+
+.btn.btn-wa:hover {
+  color: #04140b;
+  background: linear-gradient(135deg, #4be58a, #25d366);
+  border-color: transparent;
+  box-shadow: 0 12px 28px rgba(37, 211, 102, 0.25);
+}
+
 .text-btn {
   background: none;
   border: none;

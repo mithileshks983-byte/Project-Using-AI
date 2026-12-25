@@ -6,6 +6,7 @@ const { authenticate, requireStaff, asyncHandler } = require('../middleware/auth
 const {
   todayInTz,
   isValidDateString,
+  addDays,
   membershipEndDate,
   computeStatus,
   daysLeft,
@@ -508,6 +509,115 @@ async function updateCustomer(req, res) {
     throw err;
   }
 }
+
+// POST /api/customers/:id/renew — quick renewal: extends membership, logs a Renewal payment.
+router.post(
+  '/:id/renew',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) throw httpError(400, 'Invalid client id.');
+
+    const existing = await findScopedCustomer(id, req.user);
+    const today = todayInTz();
+    const existingEnd = String(existing.end_date).slice(0, 10);
+
+    const requestedPackage = toPositiveInt(req.body?.package_id);
+    const packageId = requestedPackage || Number(existing.package_id);
+    const { rows: packageRows } = await pool.query(
+      'SELECT id, name, duration_days, price FROM packages WHERE id = $1 AND is_active = 1 LIMIT 1',
+      [packageId]
+    );
+    const pkg = packageRows[0];
+    if (!pkg) throw httpError(400, 'The selected package does not exist or is inactive.');
+
+    // Default: continue the day after the current end date while still valid, otherwise start today.
+    let startDate = String(req.body?.start_date ?? '').trim();
+    if (!startDate) startDate = existingEnd >= today ? addDays(existingEnd, 1) : today;
+    if (!isValidDateString(startDate)) {
+      throw httpError(400, 'Start date must be a valid date in YYYY-MM-DD format.');
+    }
+    const endDate = membershipEndDate(startDate, pkg.duration_days);
+
+    const rawAmount = req.body?.amount ?? req.body?.amount_paid;
+    let amount;
+    if (rawAmount === undefined || rawAmount === null || rawAmount === '') {
+      amount = round2(Number(pkg.price));
+    } else {
+      amount = toAmount(rawAmount);
+    }
+    if (amount === null || !Number.isFinite(amount) || amount < 0 || amount > 10000000) {
+      throw httpError(400, 'Amount paid must be between 0 and 1,00,00,000.');
+    }
+
+    const previousTotal = round2(Number(existing.amount_paid) || 0);
+    const newTotal = round2(previousTotal + amount);
+    if (newTotal > 99999999.99) {
+      throw httpError(400, 'This client\u2019s total paid amount would exceed the ledger limit.');
+    }
+
+    const customNote = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 200) : '';
+    const note = customNote || `Membership renewed on ${pkg.name}`;
+    const status = computeStatus(endDate, today);
+
+    let client;
+    let transaction = null;
+    try {
+      client = await pool.connect();
+      await client.query('BEGIN');
+
+      await client.query(
+        `UPDATE customers
+         SET package_id = $1, start_date = $2::date, end_date = $3::date,
+             amount_paid = $4, status = $5,
+             last_expiry_soon_notified_at = NULL, last_expiry_day_notified_at = NULL
+         WHERE id = $6`,
+        [pkg.id, startDate, endDate, newTotal, status, id]
+      );
+
+      if (amount > 0) {
+        const { rows: inserted } = await client.query(
+          `INSERT INTO transactions
+            (customer_id, trainer_id, package_id, amount, payment_type, notes)
+           VALUES ($1, $2, $3, $4, 'Renewal', $5)
+           RETURNING id, amount, payment_date, payment_type, notes`,
+          [id, existing.trainer_id, pkg.id, amount, note]
+        );
+        transaction = { ...inserted[0], amount: Number(inserted[0].amount) };
+      }
+
+      await client.query('COMMIT');
+      client.release();
+      client = null;
+    } catch (err) {
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          /* ignore rollback failure */
+        }
+        client.release();
+      }
+      throw err;
+    }
+
+    const row = await loadCustomerRow(id);
+    return res.json({
+      message: `Membership renewed until ${endDate}.`,
+      customer: serializeCustomer(row, today),
+      transaction,
+      renewal: {
+        package_id: Number(pkg.id),
+        package_name: pkg.name,
+        duration_days: Number(pkg.duration_days),
+        previous_end_date: existingEnd,
+        start_date: startDate,
+        end_date: endDate,
+        amount,
+        total_paid: newTotal
+      }
+    });
+  })
+);
 
 // PUT / PATCH /api/customers/:id — edit client + optional photo replace/removal.
 router.put('/:id', upload.single('photo'), asyncHandler(updateCustomer));

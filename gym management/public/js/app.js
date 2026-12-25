@@ -124,6 +124,49 @@
     return date.toISOString().slice(0, 10);
   };
 
+  /** Normalise an Indian phone number to the wa.me format (91XXXXXXXXXX). */
+  App.whatsappNumber = function whatsappNumber(phone) {
+    let digits = String(phone || '').replace(/\D/g, '');
+    if (digits.length === 10) digits = `91${digits}`;
+    else if (digits.length === 11 && digits.startsWith('0')) digits = `91${digits.slice(1)}`;
+    else if (digits.startsWith('91') && digits.length > 12) digits = digits.slice(0, 12);
+    return digits;
+  };
+
+  App.whatsappUrl = function whatsappUrl(phone, message = '') {
+    const number = App.whatsappNumber(phone);
+    if (!number) return '';
+    return `https://wa.me/${number}${message ? `?text=${encodeURIComponent(message)}` : ''}`;
+  };
+
+  App.renewalReminderMessage = function renewalReminderMessage(customer = {}) {
+    const first = String(customer.full_name || 'there').trim().split(/\s+/)[0] || 'there';
+    const plan = customer.package_name ? `${customer.package_name} ` : '';
+    const end = App.formatDate(customer.end_date);
+    const days = Number(customer.days_left);
+    if (customer.status === 'Expired' || days < 0) {
+      return `Hi ${first}, your 365 FITNESS ${plan}membership expired on ${end}. Renew today and keep your 365-day streak going! \u2014 365 FITNESS`;
+    }
+    if (days === 0) {
+      return `Hi ${first}, your 365 FITNESS ${plan}membership expires today (${end}). Renew now to keep your access uninterrupted. \u2014 365 FITNESS`;
+    }
+    return `Hi ${first}, a quick reminder from 365 FITNESS: your ${plan}membership ends on ${end} (${App.daysLeftLabel(days)}). Reply here or visit us to renew. \u2014 365 FITNESS`;
+  };
+
+  /** How far through the current membership cycle the client is. */
+  App.membershipProgress = function membershipProgress(customer = {}, todayIso) {
+    const dayMs = 86400000;
+    const start = Date.parse(`${String(customer.start_date || '').slice(0, 10)}T00:00:00Z`);
+    const end = Date.parse(`${String(customer.end_date || '').slice(0, 10)}T00:00:00Z`);
+    const today = Date.parse(`${String(todayIso || App.todayISO()).slice(0, 10)}T00:00:00Z`);
+    const valid = Number.isFinite(start) && Number.isFinite(end) && end > start;
+    const total = valid ? Math.max(1, Math.round((end - start) / dayMs)) : 0;
+    let elapsed = valid && Number.isFinite(today) ? Math.round((today - start) / dayMs) : 0;
+    elapsed = Math.max(0, Math.min(total, elapsed));
+    const percent = total ? Math.max(0, Math.min(100, Math.round((elapsed / total) * 100))) : 0;
+    return { total, elapsed, percent, remaining: Math.max(0, total - elapsed) };
+  };
+
   /* ── Toasts ─────────────────────────────────────────────── */
   App.toast = function toast(message, type = 'info', timeout = 4200) {
     const stack = document.getElementById('toastStack');

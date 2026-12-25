@@ -138,6 +138,7 @@
               ? `<span class="attention-avatar"><img src="${escapeHtml(c.photo_path)}" alt="Photo of ${escapeHtml(c.full_name)}" loading="lazy"></span>`
               : `<span class="attention-avatar">${escapeHtml(App.initials(c.full_name))}</span>`;
             const overdue = Number(c.days_left) < 0;
+            const waUrl = App.whatsappUrl(c.phone, App.renewalReminderMessage(c));
             return `
               <div class="attention-item">
                 ${avatar}
@@ -147,7 +148,12 @@
                 </div>
                 <div class="attention-actions">
                   <span class="attention-days"${overdue ? ' style="color:#ff9aa3"' : ''}>${escapeHtml(App.daysLeftLabel(c.days_left))}</span>
-                  <button type="button" class="btn btn-outline btn-sm" data-action="edit-client" data-id="${c.id}">Renew</button>
+                  ${
+                    waUrl
+                      ? `<a class="btn-icon btn-wa" href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" title="Send WhatsApp reminder to ${escapeHtml(c.full_name)}" aria-label="Send WhatsApp reminder to ${escapeHtml(c.full_name)}">${icon('whatsapp')}</a>`
+                      : ''
+                  }
+                  <button type="button" class="btn btn-outline btn-sm" data-action="renew-client" data-id="${c.id}">Renew</button>
                 </div>
               </div>
             `;
@@ -1070,6 +1076,7 @@
     state.initialised = true;
 
     bindRoot('overviewRoot', (action, btn) => {
+      if (!App.state.user || App.state.user.role !== 'owner') return;
       if (action === 'add-client') {
         // Make sure shared client state is in owner mode before opening the form.
         window.Clients.setRole('owner');
@@ -1077,6 +1084,9 @@
       } else if (action === 'edit-client') {
         window.Clients.setRole('owner');
         window.Clients.openEdit(btn.dataset.id);
+      } else if (action === 'renew-client') {
+        window.Clients.setRole('owner');
+        window.Clients.openRenew(btn.dataset.id);
       } else if (action === 'goto-clients') App.switchTab('clients');
       else if (action === 'goto-transactions') App.switchTab('transactions');
       else if (action === 'reload-overview') loadOverview();

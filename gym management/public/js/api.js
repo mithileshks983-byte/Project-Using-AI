@@ -194,6 +194,9 @@
     updateCustomer(id, formData) {
       return request(`/customers/${id}`, { method: 'PUT', body: formData });
     },
+    renewCustomer(id, payload) {
+      return request(`/customers/${id}/renew`, { method: 'POST', body: payload });
+    },
     deleteCustomer(id) {
       return request(`/customers/${id}`, { method: 'DELETE' });
     },

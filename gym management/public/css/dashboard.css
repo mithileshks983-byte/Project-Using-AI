@@ -792,6 +792,21 @@
   max-width: 220px;
 }
 
+.client-name-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.client-name-btn:hover {
+  color: var(--lime);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .client-sub {
   display: block;
   font-size: 0.73rem;
